@@ -8,9 +8,8 @@ import java.util.List;
 
 import org.slf4j.Logger;
 
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.http.HttpRequest;
-import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.json.JsonFactory;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.gmail.Gmail;
@@ -25,9 +24,11 @@ import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 import io.kestra.plugin.googleworkspace.OAuthInterface;
 import io.kestra.plugin.googleworkspace.mail.models.EmailMetadata;
 
@@ -143,6 +144,16 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
         )
     );
 
+    @Schema(
+        title = "Proxy",
+        description = """
+            Proxy used for the Google API calls and the OAuth token requests. Set `type: HTTP`, `address` and `port`, plus `username` and `password` for basic authentication.
+            `type: SOCKS` is supported without authentication. Calls to the Google metadata server always bypass the proxy.
+            """
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Builder.Default
     protected Property<Integer> readTimeout = Property.ofValue(120);
 
@@ -198,14 +209,15 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
 
     protected Gmail connection(RunContext runContext) throws Exception {
         JsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
-        HttpCredentialsAdapter credentials = this.oauthCredentials(runContext);
+        var transport = this.netHttpTransport(runContext);
+        HttpCredentialsAdapter credentials = this.oauthCredentials(runContext, transport);
 
-        return new Gmail.Builder(this.netHttpTransport(), JSON_FACTORY, credentials)
+        return new Gmail.Builder(transport, JSON_FACTORY, credentials)
             .setApplicationName("Kestra")
             .build();
     }
 
-    protected HttpCredentialsAdapter oauthCredentials(RunContext runContext) throws Exception {
+    protected HttpCredentialsAdapter oauthCredentials(RunContext runContext, HttpTransport transport) throws Exception {
         String clientId = runContext.render(this.clientId).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("clientId is required for OAuth authentication"));
         String clientSecret = runContext.render(this.clientSecret).as(String.class)
@@ -216,6 +228,7 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
         String accessToken = runContext.render(this.accessToken).as(String.class).orElse(null);
 
         UserCredentials.Builder credentialsBuilder = UserCredentials.newBuilder()
+            .setHttpTransportFactory(GoogleHttpTransports.factory(transport))
             .setClientId(clientId)
             .setClientSecret(clientSecret)
             .setRefreshToken(refreshToken);
@@ -241,16 +254,23 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
         };
     }
 
-    protected NetHttpTransport netHttpTransport() throws Exception {
-        return GoogleNetHttpTransport.newTrustedTransport();
+    protected HttpTransport netHttpTransport(RunContext runContext) throws Exception {
+        return GoogleHttpTransports.transport(runContext, proxy);
     }
 
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
+        var gmail = this.connection(conditionContext.getRunContext());
+        try {
+            return poll(conditionContext, context, gmail);
+        } finally {
+            GoogleHttpTransports.shutdown(gmail);
+        }
+    }
+
+    private Optional<Execution> poll(ConditionContext conditionContext, TriggerContext context, Gmail gmail) throws Exception {
         RunContext runContext = conditionContext.getRunContext();
         Logger logger = runContext.logger();
-
-        Gmail gmail = this.connection(runContext);
 
         // Calculate the cutoff time for new messages
         // Use last execution time, or lookback window for first run

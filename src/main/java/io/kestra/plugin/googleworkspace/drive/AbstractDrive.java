@@ -26,9 +26,10 @@ public abstract class AbstractDrive extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(DriveScopes.DRIVE));
 
     Drive connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpCredentialsAdapter credentials = this.credentials(runContext);
+        var transport = this.netHttpTransport(runContext);
+        HttpCredentialsAdapter credentials = this.credentials(runContext, transport);
 
-        return new Drive.Builder(netHttpTransport(), JSON_FACTORY, credentials)
+        return new Drive.Builder(transport, JSON_FACTORY, credentials)
             .setApplicationName("Kestra")
             .build();
     }

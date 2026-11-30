@@ -24,6 +24,7 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -204,13 +205,20 @@ public class EventCreatedTrigger extends AbstractCalendarTrigger implements Poll
 
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
-        RunContext runContext = conditionContext.getRunContext();
-        Logger logger = runContext.logger();
-
+        var runContext = conditionContext.getRunContext();
         validateConfiguration(runContext);
 
-        // Create Calendar connection
-        Calendar calendarService = this.connection(runContext);
+        var calendarService = this.connection(runContext);
+        try {
+            return poll(conditionContext, context, calendarService);
+        } finally {
+            GoogleHttpTransports.shutdown(calendarService);
+        }
+    }
+
+    private Optional<Execution> poll(ConditionContext conditionContext, TriggerContext context, Calendar calendarService) throws Exception {
+        RunContext runContext = conditionContext.getRunContext();
+        Logger logger = runContext.logger();
 
         // Find the time window for checking new events
         Instant lastCreatedTime = context.getNextExecutionDate() != null

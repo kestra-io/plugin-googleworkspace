@@ -44,6 +44,26 @@ import io.kestra.core.models.annotations.PluginProperty;
                       mimeType = 'application/vnd.google-apps.folder'
                       and '1z2GZgLEX12BN9zbVE6TodrCHyTRMj_ka' in parents
                 """
+        ),
+        @Example(
+            title = "List Drive files through an authenticated HTTP proxy",
+            full = true,
+            code = """
+                id: googleworkspace_drive_list_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: list
+                    type: io.kestra.plugin.googleworkspace.drive.List
+                    serviceAccount: "{{ secret('GOOGLE_SERVICE_ACCOUNT') }}"
+                    query: "mimeType = 'application/vnd.google-apps.folder'"
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: kestra
+                      password: "{{ secret('PROXY_PASSWORD') }}"
+                """
         )
     },
     metrics = {

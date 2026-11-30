@@ -26,9 +26,10 @@ public abstract class AbstractCalendar extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(CalendarScopes.CALENDAR));
 
     protected Calendar connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpCredentialsAdapter credentials = this.credentials(runContext);
+        var transport = this.netHttpTransport(runContext);
+        HttpCredentialsAdapter credentials = this.credentials(runContext, transport);
 
-        return new Calendar.Builder(this.netHttpTransport(), JSON_FACTORY, credentials)
+        return new Calendar.Builder(transport, JSON_FACTORY, credentials)
             .setApplicationName("Kestra")
             .build();
     }

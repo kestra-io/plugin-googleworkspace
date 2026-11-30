@@ -30,7 +30,8 @@ public abstract class AbstractSheet extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(SheetsScopes.SPREADSHEETS));
 
     protected Sheets connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpCredentialsAdapter credentials = this.credentials(runContext);
+        var transport = this.netHttpTransport(runContext);
+        HttpCredentialsAdapter credentials = this.credentials(runContext, transport);
 
         HttpRequestInitializer initializer = request ->
         {
@@ -48,7 +49,7 @@ public abstract class AbstractSheet extends AbstractTask {
             );
         };
 
-        return new Sheets.Builder(this.netHttpTransport(), JSON_FACTORY, initializer)
+        return new Sheets.Builder(transport, JSON_FACTORY, initializer)
             .setApplicationName("Kestra")
             .build();
     }
