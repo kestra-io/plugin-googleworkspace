@@ -17,6 +17,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -61,25 +62,29 @@ public class CreateSpreadsheet extends AbstractSheet implements RunnableTask<Cre
     @Override
     public Output run(RunContext runContext) throws Exception {
         Sheets service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        SpreadsheetProperties properties = new SpreadsheetProperties()
-            .setTitle(runContext.render(this.title).as(String.class).orElseThrow());
+            SpreadsheetProperties properties = new SpreadsheetProperties()
+                .setTitle(runContext.render(this.title).as(String.class).orElseThrow());
 
-        Spreadsheet spreadsheet = new Spreadsheet()
-            .setProperties(properties);
+            Spreadsheet spreadsheet = new Spreadsheet()
+                .setProperties(properties);
 
-        Spreadsheet response = service
-            .spreadsheets()
-            .create(spreadsheet)
-            .execute();
+            Spreadsheet response = service
+                .spreadsheets()
+                .create(spreadsheet)
+                .execute();
 
-        logger.debug("Created spreadsheet '{}'", response.getSpreadsheetId());
+            logger.debug("Created spreadsheet '{}'", response.getSpreadsheetId());
 
-        return Output.builder()
-            .spreadsheetId(response.getSpreadsheetId())
-            .spreadsheetUrl(response.getSpreadsheetUrl())
-            .build();
+            return Output.builder()
+                .spreadsheetId(response.getSpreadsheetId())
+                .spreadsheetUrl(response.getSpreadsheetUrl())
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     @Getter

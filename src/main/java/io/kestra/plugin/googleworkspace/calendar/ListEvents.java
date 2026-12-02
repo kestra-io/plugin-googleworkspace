@@ -20,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -122,66 +123,70 @@ public class ListEvents extends AbstractCalendar implements RunnableTask<ListEve
     @Override
     public Output run(RunContext runContext) throws Exception {
         Calendar service = this.connection(runContext);
+        try {
 
-        String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
-        String rTimeMin = runContext.render(timeMin).as(String.class).orElse(null);
-        String rTimeMax = runContext.render(timeMax).as(String.class).orElse(null);
-        String rQuery = runContext.render(q).as(String.class).orElse(null);
-        Boolean rSingle = runContext.render(singleEvents).as(Boolean.class).orElse(true);
-        String rOrderBy = runContext.render(orderBy).as(String.class).orElse(null);
-        Boolean rShowDeleted = runContext.render(showDeleted).as(Boolean.class).orElse(false);
-        Integer rMaxResults = runContext.render(maxResults).as(Integer.class).orElse(null);
-        String rPageToken = runContext.render(pageToken).as(String.class).orElse(null);
+            String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
+            String rTimeMin = runContext.render(timeMin).as(String.class).orElse(null);
+            String rTimeMax = runContext.render(timeMax).as(String.class).orElse(null);
+            String rQuery = runContext.render(q).as(String.class).orElse(null);
+            Boolean rSingle = runContext.render(singleEvents).as(Boolean.class).orElse(true);
+            String rOrderBy = runContext.render(orderBy).as(String.class).orElse(null);
+            Boolean rShowDeleted = runContext.render(showDeleted).as(Boolean.class).orElse(false);
+            Integer rMaxResults = runContext.render(maxResults).as(Integer.class).orElse(null);
+            String rPageToken = runContext.render(pageToken).as(String.class).orElse(null);
 
-        var req = service.events().list(rCalendarId);
+            var req = service.events().list(rCalendarId);
 
-        if (rTimeMin != null) {
-            req.setTimeMin(new DateTime(rTimeMin));
+            if (rTimeMin != null) {
+                req.setTimeMin(new DateTime(rTimeMin));
+            }
+
+            if (rTimeMax != null) {
+                req.setTimeMax(new DateTime(rTimeMax));
+            }
+            if (rQuery != null) {
+                req.setQ(rQuery);
+            }
+
+            req.setSingleEvents(rSingle);
+
+            if (rOrderBy != null) {
+                req.setOrderBy(rOrderBy);
+            }
+
+            req.setShowDeleted(rShowDeleted);
+
+            if (rMaxResults != null) {
+                req.setMaxResults(rMaxResults);
+            }
+
+            if (rPageToken != null) {
+                req.setPageToken(rPageToken);
+            }
+
+            Events rResp = req.execute();
+
+            List<io.kestra.plugin.googleworkspace.calendar.models.Event> rEvents = rResp.getItems() == null
+                ? List.of()
+                : rResp.getItems().stream()
+                    .map(io.kestra.plugin.googleworkspace.calendar.models.Event::of)
+                    .toList();
+
+            List<Map<String, Object>> rMetadataList = rResp.getItems() == null
+                ? List.of()
+                : rResp.getItems().stream()
+                    .map(ev -> JacksonMapper.ofJson().convertValue(ev, new TypeReference<Map<String, Object>>() {
+                    }))
+                    .toList();
+
+            return Output.builder()
+                .events(rEvents)
+                .metadataList(rMetadataList)
+                .nextPageToken(rResp.getNextPageToken())
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        if (rTimeMax != null) {
-            req.setTimeMax(new DateTime(rTimeMax));
-        }
-        if (rQuery != null) {
-            req.setQ(rQuery);
-        }
-
-        req.setSingleEvents(rSingle);
-
-        if (rOrderBy != null) {
-            req.setOrderBy(rOrderBy);
-        }
-
-        req.setShowDeleted(rShowDeleted);
-
-        if (rMaxResults != null) {
-            req.setMaxResults(rMaxResults);
-        }
-
-        if (rPageToken != null) {
-            req.setPageToken(rPageToken);
-        }
-
-        Events rResp = req.execute();
-
-        List<io.kestra.plugin.googleworkspace.calendar.models.Event> rEvents = rResp.getItems() == null
-            ? List.of()
-            : rResp.getItems().stream()
-                .map(io.kestra.plugin.googleworkspace.calendar.models.Event::of)
-                .toList();
-
-        List<Map<String, Object>> rMetadataList = rResp.getItems() == null
-            ? List.of()
-            : rResp.getItems().stream()
-                .map(ev -> JacksonMapper.ofJson().convertValue(ev, new TypeReference<Map<String, Object>>() {
-                }))
-                .toList();
-
-        return Output.builder()
-            .events(rEvents)
-            .metadataList(rMetadataList)
-            .nextPageToken(rResp.getNextPageToken())
-            .build();
     }
 
     @Builder

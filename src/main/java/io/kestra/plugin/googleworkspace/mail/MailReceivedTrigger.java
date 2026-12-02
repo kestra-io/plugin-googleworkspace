@@ -209,7 +209,7 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
 
     protected Gmail connection(RunContext runContext) throws Exception {
         JsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
-        var transport = this.netHttpTransport(runContext);
+        HttpTransport transport = this.httpTransport(runContext);
         HttpCredentialsAdapter credentials = this.oauthCredentials(runContext, transport);
 
         return new Gmail.Builder(transport, JSON_FACTORY, credentials)
@@ -254,7 +254,7 @@ public class MailReceivedTrigger extends AbstractTrigger implements PollingTrigg
         };
     }
 
-    protected HttpTransport netHttpTransport(RunContext runContext) throws Exception {
+    protected HttpTransport httpTransport(RunContext runContext) throws Exception {
         return GoogleHttpTransports.transport(runContext, proxy);
     }
 

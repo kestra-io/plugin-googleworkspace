@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.drive.Drive;
 import com.google.api.services.sheets.v4.Sheets;
@@ -61,8 +62,11 @@ public abstract class AbstractSheetTrigger extends AbstractTrigger {
         )
     );
 
-    protected Sheets sheetsConnection(RunContext runContext) throws Exception {
-        var transport = GoogleHttpTransports.transport(runContext, this.proxy);
+    protected HttpTransport httpTransport(RunContext runContext) throws Exception {
+        return GoogleHttpTransports.transport(runContext, this.proxy);
+    }
+
+    protected Sheets sheetsConnection(RunContext runContext, HttpTransport transport) throws Exception {
         var transportFactory = GoogleHttpTransports.factory(transport);
         GoogleCredentials credentials;
 
@@ -91,8 +95,7 @@ public abstract class AbstractSheetTrigger extends AbstractTrigger {
             .build();
     }
 
-    protected Drive driveConnection(RunContext runContext) throws Exception {
-        var transport = GoogleHttpTransports.transport(runContext, this.proxy);
+    protected Drive driveConnection(RunContext runContext, HttpTransport transport) throws Exception {
         var transportFactory = GoogleHttpTransports.factory(transport);
         GoogleCredentials credentials;
 

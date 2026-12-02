@@ -29,6 +29,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -148,20 +149,23 @@ public class Send extends AbstractMail implements RunnableTask<Send.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Gmail gmail = this.connection(runContext);
+        try {
+            // Create the email message using javax.mail (following Google's official docs)
+            MimeMessage email = createEmail(runContext);
 
-        // Create the email message using javax.mail (following Google's official docs)
-        MimeMessage email = createEmail(runContext);
+            // Encode and send the message
+            Message message = createMessageWithEmail(email);
+            message = gmail.users().messages().send("me", message).execute();
 
-        // Encode and send the message
-        Message message = createMessageWithEmail(email);
-        message = gmail.users().messages().send("me", message).execute();
+            runContext.logger().info("Email sent successfully with message ID: {}", message.getId());
 
-        runContext.logger().info("Email sent successfully with message ID: {}", message.getId());
-
-        return Output.builder()
-            .messageId(message.getId())
-            .threadId(message.getThreadId())
-            .build();
+            return Output.builder()
+                .messageId(message.getId())
+                .threadId(message.getThreadId())
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(gmail);
+        }
     }
 
     private MimeMessage createEmail(RunContext runContext) throws Exception {

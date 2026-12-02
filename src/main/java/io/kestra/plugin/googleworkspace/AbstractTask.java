@@ -90,7 +90,7 @@ public abstract class AbstractTask extends Task implements GcpInterface {
         };
     }
 
-    protected HttpTransport netHttpTransport(RunContext runContext) throws GeneralSecurityException, IOException, IllegalVariableEvaluationException {
+    protected HttpTransport httpTransport(RunContext runContext) throws GeneralSecurityException, IOException, IllegalVariableEvaluationException {
         return GoogleHttpTransports.transport(runContext, proxy);
     }
 }

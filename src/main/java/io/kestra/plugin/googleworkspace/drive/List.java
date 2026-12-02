@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -96,33 +97,37 @@ public class List extends AbstractDrive implements RunnableTask<List.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        String query = this.query != null ? runContext.render(this.query).as(String.class).orElseThrow() : null;
+            String query = this.query != null ? runContext.render(this.query).as(String.class).orElseThrow() : null;
 
-        Drive.Files.List list = service.files()
-            .list()
-            .setFields("nextPageToken, files(id, name, size, version, createdTime, parents, trashed)")
-            .setQ(query);
+            Drive.Files.List list = service.files()
+                .list()
+                .setFields("nextPageToken, files(id, name, size, version, createdTime, parents, trashed)")
+                .setQ(query);
 
-        if (this.corpora != null) {
-            list.setCorpora(
-                runContext.render(this.corpora).asList(Corpora.class)
-                    .stream()
-                    .map(Enum::name)
-                    .collect(Collectors.joining(","))
-            );
+            if (this.corpora != null) {
+                list.setCorpora(
+                    runContext.render(this.corpora).asList(Corpora.class)
+                        .stream()
+                        .map(Enum::name)
+                        .collect(Collectors.joining(","))
+                );
+            }
+
+            java.util.List<File> files = this.list(list);
+
+            runContext.metric(Counter.of("size", files.size()));
+            logger.debug("Found '{}' files from  query'{}'", files.size(), query);
+
+            return Output
+                .builder()
+                .files(files)
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        java.util.List<File> files = this.list(list);
-
-        runContext.metric(Counter.of("size", files.size()));
-        logger.debug("Found '{}' files from  query'{}'", files.size(), query);
-
-        return Output
-            .builder()
-            .files(files)
-            .build();
     }
 
     protected java.util.List<File> list(Drive.Files.List list) throws IOException {

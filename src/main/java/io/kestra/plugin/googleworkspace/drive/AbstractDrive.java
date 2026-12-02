@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.List;
 
+import com.google.api.client.http.HttpTransport;
 import com.google.api.services.drive.Drive;
 import com.google.api.services.drive.DriveScopes;
 import com.google.auth.http.HttpCredentialsAdapter;
@@ -26,7 +27,7 @@ public abstract class AbstractDrive extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(DriveScopes.DRIVE));
 
     Drive connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        var transport = this.netHttpTransport(runContext);
+        HttpTransport transport = this.httpTransport(runContext);
         HttpCredentialsAdapter credentials = this.credentials(runContext, transport);
 
         return new Drive.Builder(transport, JSON_FACTORY, credentials)

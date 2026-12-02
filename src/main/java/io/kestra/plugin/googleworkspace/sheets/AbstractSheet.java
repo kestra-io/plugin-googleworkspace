@@ -7,6 +7,7 @@ import java.util.List;
 import com.google.api.client.http.HttpBackOffUnsuccessfulResponseHandler;
 import com.google.api.client.http.HttpRequestInitializer;
 import com.google.api.client.http.HttpResponse;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.util.ExponentialBackOff;
 import com.google.api.services.sheets.v4.Sheets;
 import com.google.api.services.sheets.v4.SheetsScopes;
@@ -30,7 +31,7 @@ public abstract class AbstractSheet extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(SheetsScopes.SPREADSHEETS));
 
     protected Sheets connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        var transport = this.netHttpTransport(runContext);
+        HttpTransport transport = this.httpTransport(runContext);
         HttpCredentialsAdapter credentials = this.credentials(runContext, transport);
 
         HttpRequestInitializer initializer = request ->

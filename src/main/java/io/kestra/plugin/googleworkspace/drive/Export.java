@@ -22,6 +22,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -76,36 +77,40 @@ public class Export extends AbstractDrive implements RunnableTask<Export.Output>
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
-        String fileId = runContext.render(this.fileId).as(String.class).orElseThrow();
+        try {
+            Logger logger = runContext.logger();
+            String fileId = runContext.render(this.fileId).as(String.class).orElseThrow();
 
-        File tempFile = runContext.workingDir().createTempFile().toFile();
+            File tempFile = runContext.workingDir().createTempFile().toFile();
 
-        try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(tempFile))) {
-            com.google.api.services.drive.model.File file = service
-                .files()
-                .get(fileId)
-                .setFields("id, name, size, version, createdTime, parents, trashed, mimeType")
-                .setSupportsAllDrives(true)
-                .execute();
-            Drive.Files.Export export = service.files().export(fileId, runContext.render(contentType).as(String.class).orElseThrow());
+            try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+                com.google.api.services.drive.model.File file = service
+                    .files()
+                    .get(fileId)
+                    .setFields("id, name, size, version, createdTime, parents, trashed, mimeType")
+                    .setSupportsAllDrives(true)
+                    .execute();
+                Drive.Files.Export export = service.files().export(fileId, runContext.render(contentType).as(String.class).orElseThrow());
 
-            export.executeMediaAndDownloadTo(outputStream);
-            outputStream.flush();
+                export.executeMediaAndDownloadTo(outputStream);
+                outputStream.flush();
 
-            runContext.metric(Counter.of("size", file.size()));
+                runContext.metric(Counter.of("size", file.size()));
 
-            // For Google apps files such as doc, spreadsheet, csv - file.getSize() will return: null, 1 or 1024 (Which is incorrect value)
-            // Hardcoding file size from tempFile size in bytes that have been exported/created
-            file.setSize(tempFile.length());
+                // For Google apps files such as doc, spreadsheet, csv - file.getSize() will return: null, 1 or 1024 (Which is incorrect value)
+                // Hardcoding file size from tempFile size in bytes that have been exported/created
+                file.setSize(tempFile.length());
 
-            logger.debug("Download from '{}'", fileId);
+                logger.debug("Download from '{}'", fileId);
 
-            return Output
-                .builder()
-                .uri(runContext.storage().putFile(tempFile))
-                .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
-                .build();
+                return Output
+                    .builder()
+                    .uri(runContext.storage().putFile(tempFile))
+                    .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
+                    .build();
+            }
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
     }
 

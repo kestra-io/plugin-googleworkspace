@@ -193,16 +193,13 @@ public class SheetModifiedTrigger extends AbstractSheetTrigger implements Pollin
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
         var runContext = conditionContext.getRunContext();
-        var drive = this.driveConnection(runContext);
+        var transport = this.httpTransport(runContext);
         try {
-            var sheets = this.sheetsConnection(runContext);
-            try {
-                return poll(conditionContext, context, drive, sheets);
-            } finally {
-                GoogleHttpTransports.shutdown(sheets);
-            }
+            var drive = this.driveConnection(runContext, transport);
+            var sheets = this.sheetsConnection(runContext, transport);
+            return poll(conditionContext, context, drive, sheets);
         } finally {
-            GoogleHttpTransports.shutdown(drive);
+            GoogleHttpTransports.shutdown(transport);
         }
     }
 

@@ -15,6 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -60,27 +61,31 @@ public class DeleteSpreadsheet extends AbstractSheet implements RunnableTask<Del
     @Override
     public Output run(RunContext runContext) throws Exception {
         Sheets services = this.connection(runContext);
-
-        String spreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
-
         try {
-            services.spreadsheets()
-                .get(spreadsheetId)
-                .execute();
-        } catch (GoogleJsonResponseException exception) {
-            throw new IllegalArgumentException("Spreadsheet not found: " + spreadsheetId);
+
+            String spreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
+
+            try {
+                services.spreadsheets()
+                    .get(spreadsheetId)
+                    .execute();
+            } catch (GoogleJsonResponseException exception) {
+                throw new IllegalArgumentException("Spreadsheet not found: " + spreadsheetId);
+            }
+
+            Delete delete = Delete.builder()
+                .serviceAccount(this.serviceAccount)
+                .fileId(Property.ofValue(spreadsheetId))
+                .build();
+
+            Delete.Output output = delete.run(runContext);
+
+            return Output.builder()
+                .spreadsheetId(output.getFileId())
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(services);
         }
-
-        Delete delete = Delete.builder()
-            .serviceAccount(this.serviceAccount)
-            .fileId(Property.ofValue(spreadsheetId))
-            .build();
-
-        Delete.Output output = delete.run(runContext);
-
-        return Output.builder()
-            .spreadsheetId(output.getFileId())
-            .build();
     }
 
     @Getter

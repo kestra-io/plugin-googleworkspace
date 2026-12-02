@@ -25,6 +25,7 @@ import org.apache.http.client.protocol.HttpClientContext;
 import org.junit.jupiter.api.Test;
 
 import com.google.api.client.http.HttpResponseException;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.drive.Drive;
@@ -65,7 +66,7 @@ class GoogleHttpTransportsTest {
             .build();
     }
 
-    private static Drive drive(com.google.api.client.http.HttpTransport transport, String rootUrl) {
+    private static Drive drive(HttpTransport transport, String rootUrl) {
         return new Drive.Builder(transport, GsonFactory.getDefaultInstance(), null)
             .setRootUrl(rootUrl)
             .setApplicationName("Kestra")

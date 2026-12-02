@@ -20,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -66,29 +67,33 @@ public class Download extends AbstractDrive implements RunnableTask<Download.Out
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
-        String fileId = runContext.render(this.fileId).as(String.class).orElseThrow();
+        try {
+            Logger logger = runContext.logger();
+            String fileId = runContext.render(this.fileId).as(String.class).orElseThrow();
 
-        File tempFile = runContext.workingDir().createTempFile().toFile();
-        try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(tempFile))) {
-            Drive.Files.Get get = service.files().get(fileId);
-            com.google.api.services.drive.model.File file = get
-                .setFields("id, name, size, version, createdTime, parents, trashed, mimeType")
-                .setSupportsAllDrives(true)
-                .execute();
+            File tempFile = runContext.workingDir().createTempFile().toFile();
+            try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+                Drive.Files.Get get = service.files().get(fileId);
+                com.google.api.services.drive.model.File file = get
+                    .setFields("id, name, size, version, createdTime, parents, trashed, mimeType")
+                    .setSupportsAllDrives(true)
+                    .execute();
 
-            get.executeMediaAndDownloadTo(outputStream);
-            outputStream.flush();
+                get.executeMediaAndDownloadTo(outputStream);
+                outputStream.flush();
 
-            runContext.metric(Counter.of("size", file.size()));
+                runContext.metric(Counter.of("size", file.size()));
 
-            logger.debug("Download from '{}'", fileId);
+                logger.debug("Download from '{}'", fileId);
 
-            return Output
-                .builder()
-                .uri(runContext.storage().putFile(tempFile))
-                .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
-                .build();
+                return Output
+                    .builder()
+                    .uri(runContext.storage().putFile(tempFile))
+                    .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
+                    .build();
+            }
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
     }
 

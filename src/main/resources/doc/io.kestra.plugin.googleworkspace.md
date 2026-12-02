@@ -10,6 +10,15 @@ Access Google Drive, Sheets, Calendar, Gmail, and Chat from Kestra flows using t
 
 **Incoming webhook** (Chat): `GoogleChatIncomingWebhook` and `GoogleChatExecution` use a webhook `url` with no additional auth. Create a webhook in the Google Chat space settings.
 
+## Proxy
+
+Drive, Sheets, Calendar, and Mail tasks and triggers accept a `proxy` property (`type`, `address`, `port`, `username`, `password`). It applies to the Google API calls and to the OAuth token requests.
+
+- `type: HTTP` supports Basic authentication: set `username` and `password` together.
+- `type: SOCKS` works without authentication only; setting `username` or `password` fails the task.
+- Calls to the Google metadata server (`169.254.169.254`, `metadata.google.internal`, or the host in `GCE_METADATA_HOST`) are never proxied, so Application Default Credentials on GCP keep working.
+- Chat tasks do not have a top-level `proxy`: set it under `options.proxy` instead.
+
 ## Tasks
 
 `drive` tasks handle file operations: `Upload` and `Download` move files between Kestra internal storage and Drive; `Create` creates folders; `Delete` removes files; `List` queries Drive contents; `Export` converts Google-native formats (Docs, Sheets) to a downloadable format. `FileCreatedTrigger` starts an execution when a new file appears in a Drive folder.

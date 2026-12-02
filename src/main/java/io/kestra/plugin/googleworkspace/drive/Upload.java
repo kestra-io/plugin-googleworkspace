@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -117,46 +118,50 @@ public class Upload extends AbstractCreate implements RunnableTask<Upload.Output
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
-        URI from = URI.create(runContext.render(this.from).as(String.class).orElseThrow());
+        try {
+            Logger logger = runContext.logger();
+            URI from = URI.create(runContext.render(this.from).as(String.class).orElseThrow());
 
-        File fileMetadata = this.file(runContext);
+            File fileMetadata = this.file(runContext);
 
-        java.io.File tempFile = runContext.workingDir().createTempFile().toFile();
-        try (FileOutputStream out = new FileOutputStream(tempFile)) {
-            IOUtils.copy(runContext.storage().getFile(from), out);
+            java.io.File tempFile = runContext.workingDir().createTempFile().toFile();
+            try (FileOutputStream out = new FileOutputStream(tempFile)) {
+                IOUtils.copy(runContext.storage().getFile(from), out);
+            }
+
+            FileContent fileContent = new FileContent(runContext.render(contentType).as(String.class).orElseThrow(), tempFile);
+
+            File file;
+            if (this.fileId != null) {
+                file = service
+                    .files()
+                    .update(runContext.render(this.fileId).as(String.class).orElseThrow(), fileMetadata, fileContent)
+                    .setFields("id, name, version, createdTime, parents, trashed, mimeType")
+                    .setSupportsAllDrives(true)
+                    .execute();
+            } else {
+                file = service
+                    .files()
+                    .create(fileMetadata, fileContent)
+                    .setFields("id, name, version, createdTime, parents, trashed, mimeType")
+                    .setSupportsAllDrives(true)
+                    .execute();
+            }
+
+            runContext.metric(Counter.of("size", file.size()));
+            logger.debug("Upload from '{}' to '{}'", from, fileMetadata.getParents());
+
+            // For Google apps files such as doc, spreadsheet, csv - file.getSize() will return: null, 1 or 1024 (Which is incorrect value)
+            // Hardcoding file size from tempFile size in bytes that have been exported/created
+            file.setSize(tempFile.length());
+
+            return Output
+                .builder()
+                .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        FileContent fileContent = new FileContent(runContext.render(contentType).as(String.class).orElseThrow(), tempFile);
-
-        File file;
-        if (this.fileId != null) {
-            file = service
-                .files()
-                .update(runContext.render(this.fileId).as(String.class).orElseThrow(), fileMetadata, fileContent)
-                .setFields("id, name, version, createdTime, parents, trashed, mimeType")
-                .setSupportsAllDrives(true)
-                .execute();
-        } else {
-            file = service
-                .files()
-                .create(fileMetadata, fileContent)
-                .setFields("id, name, version, createdTime, parents, trashed, mimeType")
-                .setSupportsAllDrives(true)
-                .execute();
-        }
-
-        runContext.metric(Counter.of("size", file.size()));
-        logger.debug("Upload from '{}' to '{}'", from, fileMetadata.getParents());
-
-        // For Google apps files such as doc, spreadsheet, csv - file.getSize() will return: null, 1 or 1024 (Which is incorrect value)
-        // Hardcoding file size from tempFile size in bytes that have been exported/created
-        file.setSize(tempFile.length());
-
-        return Output
-            .builder()
-            .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
-            .build();
     }
 
     @Builder

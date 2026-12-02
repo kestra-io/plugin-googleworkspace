@@ -20,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -83,31 +84,35 @@ public class GetEvent extends AbstractCalendar implements RunnableTask<GetEvent.
     @Override
     public Output run(RunContext runContext) throws Exception {
         Calendar service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
-        String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
-        Integer rMaxAttendees = runContext.render(maxAttendees).as(Integer.class).orElse(null);
-        Boolean rAlwaysIncludeEmail = runContext.render(alwaysIncludeEmail).as(Boolean.class).orElse(false);
+            String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
+            String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
+            Integer rMaxAttendees = runContext.render(maxAttendees).as(Integer.class).orElse(null);
+            Boolean rAlwaysIncludeEmail = runContext.render(alwaysIncludeEmail).as(Boolean.class).orElse(false);
 
-        var req = service.events().get(rCalendarId, rEventId);
-        if (rMaxAttendees != null)
-            req.setMaxAttendees(rMaxAttendees);
-        req.setAlwaysIncludeEmail(rAlwaysIncludeEmail);
+            var req = service.events().get(rCalendarId, rEventId);
+            if (rMaxAttendees != null)
+                req.setMaxAttendees(rMaxAttendees);
+            req.setAlwaysIncludeEmail(rAlwaysIncludeEmail);
 
-        Event googleEvent = req.execute();
+            Event googleEvent = req.execute();
 
-        Map<String, Object> eventMetadata = JacksonMapper.ofJson().convertValue(
-            googleEvent, new TypeReference<Map<String, Object>>() {
-            }
-        );
+            Map<String, Object> eventMetadata = JacksonMapper.ofJson().convertValue(
+                googleEvent, new TypeReference<Map<String, Object>>() {
+                }
+            );
 
-        logger.debug("fetched event '{}' from calendar '{}'", rEventId, rCalendarId);
+            logger.debug("fetched event '{}' from calendar '{}'", rEventId, rCalendarId);
 
-        return Output.builder()
-            .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(googleEvent))
-            .metadata(eventMetadata)
-            .build();
+            return Output.builder()
+                .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(googleEvent))
+                .metadata(eventMetadata)
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     @Builder

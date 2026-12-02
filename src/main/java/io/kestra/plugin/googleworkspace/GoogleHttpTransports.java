@@ -74,12 +74,16 @@ public final class GoogleHttpTransports {
 
     public static void shutdown(AbstractGoogleClient client) {
         var requestFactory = client == null ? null : client.getRequestFactory();
-        if (requestFactory == null) {
+        shutdown(requestFactory == null ? null : requestFactory.getTransport());
+    }
+
+    public static void shutdown(HttpTransport transport) {
+        if (transport == null) {
             return;
         }
 
         try {
-            requestFactory.getTransport().shutdown();
+            transport.shutdown();
         } catch (IOException ignored) {
             // closing pooled sockets is best effort
         }

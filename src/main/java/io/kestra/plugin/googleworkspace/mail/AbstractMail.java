@@ -91,7 +91,7 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
     protected Property<Integer> readTimeout = Property.ofValue(120);
 
     protected Gmail connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        var transport = this.netHttpTransport(runContext);
+        HttpTransport transport = this.httpTransport(runContext);
         HttpCredentialsAdapter credentials = this.oauthCredentials(runContext, transport);
 
         return new Gmail.Builder(transport, JSON_FACTORY, credentials)
@@ -144,7 +144,7 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
         };
     }
 
-    protected HttpTransport netHttpTransport(RunContext runContext) throws GeneralSecurityException, IOException, IllegalVariableEvaluationException {
+    protected HttpTransport httpTransport(RunContext runContext) throws GeneralSecurityException, IOException, IllegalVariableEvaluationException {
         return GoogleHttpTransports.transport(runContext, proxy);
     }
 }
