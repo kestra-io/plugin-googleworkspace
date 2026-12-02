@@ -205,10 +205,10 @@ public class EventCreatedTrigger extends AbstractCalendarTrigger implements Poll
 
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
-        RunContext runContext = conditionContext.getRunContext();
+        var runContext = conditionContext.getRunContext();
         validateConfiguration(runContext);
 
-        Calendar calendarService = this.connection(runContext);
+        var calendarService = this.connection(runContext);
         try {
             return poll(conditionContext, context, calendarService);
         } finally {

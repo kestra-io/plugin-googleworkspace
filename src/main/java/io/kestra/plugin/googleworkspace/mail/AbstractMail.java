@@ -91,12 +91,18 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
     protected Property<Integer> readTimeout = Property.ofValue(120);
 
     protected Gmail connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpTransport transport = this.httpTransport(runContext);
-        HttpCredentialsAdapter credentials = this.oauthCredentials(runContext, transport);
+        var transport = this.httpTransport(runContext);
+        try {
+            var credentials = this.oauthCredentials(runContext, transport);
 
-        return new Gmail.Builder(transport, JSON_FACTORY, credentials)
-            .setApplicationName("Kestra")
-            .build();
+            return new Gmail.Builder(transport, JSON_FACTORY, credentials)
+                .setApplicationName("Kestra")
+                .build();
+        } catch (Exception e) {
+            // the transport is only closed by callers once a client exists
+            GoogleHttpTransports.shutdown(transport);
+            throw e;
+        }
     }
 
     protected HttpCredentialsAdapter oauthCredentials(RunContext runContext, HttpTransport transport) throws IllegalVariableEvaluationException, IOException {
