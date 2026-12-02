@@ -143,7 +143,7 @@ public abstract class AbstractChatConnection extends Task implements RunnableTas
                 When set, the message is sent as a plain HTTP POST to the webhook URL.
                 """
         )
-        @PluginProperty(group = "advanced")
+        @PluginProperty(group = "connection")
         private final ProxyConfiguration proxy;
     }
 }
