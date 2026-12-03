@@ -52,30 +52,36 @@ public abstract class AbstractDriveTrigger extends AbstractTrigger {
 
     public Drive from(RunContext runContext) throws Exception {
         var transport = GoogleHttpTransports.transport(runContext, this.proxy);
-        var transportFactory = GoogleHttpTransports.factory(transport);
-        GoogleCredentials credentials;
+        try {
+            var transportFactory = GoogleHttpTransports.factory(transport);
+            GoogleCredentials credentials;
 
-        if (this.serviceAccount != null) {
-            String rServiceAccount = runContext.render(serviceAccount)
-                .as(String.class)
-                .orElseThrow();
+            if (this.serviceAccount != null) {
+                String rServiceAccount = runContext.render(serviceAccount)
+                    .as(String.class)
+                    .orElseThrow();
 
-            credentials = GoogleCredentials.fromStream(
-                new ByteArrayInputStream(rServiceAccount.getBytes(StandardCharsets.UTF_8)),
-                transportFactory
-            );
-        } else {
-            credentials = GoogleCredentials.getApplicationDefault(transportFactory);
+                credentials = GoogleCredentials.fromStream(
+                    new ByteArrayInputStream(rServiceAccount.getBytes(StandardCharsets.UTF_8)),
+                    transportFactory
+                );
+            } else {
+                credentials = GoogleCredentials.getApplicationDefault(transportFactory);
+            }
+
+            credentials = credentials.createScoped(Collections.singleton(DRIVE_SCOPE));
+
+            return new Drive.Builder(
+                transport,
+                GsonFactory.getDefaultInstance(),
+                new HttpCredentialsAdapter(credentials)
+            )
+                .setApplicationName(APPLICATION_NAME)
+                .build();
+        } catch (Exception e) {
+            // the transport is only closed by callers once a client exists
+            GoogleHttpTransports.shutdown(transport);
+            throw e;
         }
-
-        credentials = credentials.createScoped(Collections.singleton(DRIVE_SCOPE));
-
-        return new Drive.Builder(
-            transport,
-            GsonFactory.getDefaultInstance(),
-            new HttpCredentialsAdapter(credentials)
-        )
-            .setApplicationName(APPLICATION_NAME)
-            .build();
     }
 }

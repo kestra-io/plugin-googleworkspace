@@ -1,6 +1,10 @@
 package io.kestra.plugin.googleworkspace.sheets;
 
+import java.util.List;
+
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
+import com.google.api.services.drive.Drive;
+import com.google.api.services.drive.DriveScopes;
 import com.google.api.services.sheets.v4.Sheets;
 
 import io.kestra.core.models.annotations.Example;
@@ -8,7 +12,6 @@ import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.googleworkspace.drive.Delete;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -73,15 +76,22 @@ public class DeleteSpreadsheet extends AbstractSheet implements RunnableTask<Del
                 throw new IllegalArgumentException("Spreadsheet not found: " + spreadsheetId);
             }
 
-            Delete delete = Delete.builder()
-                .serviceAccount(this.serviceAccount)
-                .fileId(Property.ofValue(spreadsheetId))
+            // Sheets scope cannot delete a file, so Drive gets its own credentials on the same transport
+            var transport = services.getRequestFactory().getTransport();
+            var driveCredentials = this.credentials(runContext, transport, Property.ofValue(List.of(DriveScopes.DRIVE)));
+            var drive = new Drive.Builder(transport, JSON_FACTORY, driveCredentials)
+                .setApplicationName("Kestra")
                 .build();
 
-            Delete.Output output = delete.run(runContext);
+            drive.files()
+                .delete(spreadsheetId)
+                .setSupportsAllDrives(true)
+                .execute();
+
+            runContext.logger().debug("Deleted '{}'", spreadsheetId);
 
             return Output.builder()
-                .spreadsheetId(output.getFileId())
+                .spreadsheetId(spreadsheetId)
                 .build();
         } finally {
             GoogleHttpTransports.shutdown(services);

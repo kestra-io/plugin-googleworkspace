@@ -3,6 +3,7 @@ package io.kestra.plugin.googleworkspace;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -53,6 +54,10 @@ public abstract class AbstractTask extends Task implements GcpInterface {
     protected Property<Integer> readTimeout = Property.ofValue(120);
 
     protected HttpCredentialsAdapter credentials(RunContext runContext, HttpTransport transport) throws IllegalVariableEvaluationException, IOException {
+        return this.credentials(runContext, transport, this.getScopes());
+    }
+
+    protected HttpCredentialsAdapter credentials(RunContext runContext, HttpTransport transport, Property<List<String>> scopes) throws IllegalVariableEvaluationException, IOException {
         var transportFactory = GoogleHttpTransports.factory(transport);
         GoogleCredentials credentials;
 
@@ -74,7 +79,7 @@ public abstract class AbstractTask extends Task implements GcpInterface {
             credentials = GoogleCredentials.getApplicationDefault(transportFactory);
         }
 
-        var renderedScopes = runContext.render(this.getScopes()).asList(String.class);
+        var renderedScopes = runContext.render(scopes).asList(String.class);
         if (!renderedScopes.isEmpty()) {
             credentials = credentials.createScoped(renderedScopes);
         }

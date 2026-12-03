@@ -12,8 +12,8 @@ import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.AbstractTrigger;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 import io.kestra.plugin.googleworkspace.GcpInterface;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.EqualsAndHashCode;
@@ -51,31 +51,37 @@ public abstract class AbstractCalendarTrigger extends AbstractTrigger implements
 
     protected Calendar connection(RunContext runContext) throws Exception {
         var transport = GoogleHttpTransports.transport(runContext, this.proxy);
-        var transportFactory = GoogleHttpTransports.factory(transport);
-        GoogleCredentials credentials;
+        try {
+            var transportFactory = GoogleHttpTransports.factory(transport);
+            GoogleCredentials credentials;
 
-        if (this.serviceAccount != null) {
-            String rServiceAccount = runContext.render(this.serviceAccount)
-                .as(String.class)
-                .orElseThrow();
+            if (this.serviceAccount != null) {
+                String rServiceAccount = runContext.render(this.serviceAccount)
+                    .as(String.class)
+                    .orElseThrow();
 
-            credentials = GoogleCredentials.fromStream(
-                new ByteArrayInputStream(rServiceAccount.getBytes(StandardCharsets.UTF_8)),
-                transportFactory
-            );
-        } else {
-            credentials = GoogleCredentials.getApplicationDefault(transportFactory);
+                credentials = GoogleCredentials.fromStream(
+                    new ByteArrayInputStream(rServiceAccount.getBytes(StandardCharsets.UTF_8)),
+                    transportFactory
+                );
+            } else {
+                credentials = GoogleCredentials.getApplicationDefault(transportFactory);
+            }
+
+            var rScopes = runContext.render(this.getScopes()).asList(String.class);
+            credentials = credentials.createScoped(rScopes);
+
+            return new Calendar.Builder(
+                transport,
+                GsonFactory.getDefaultInstance(),
+                new HttpCredentialsAdapter(credentials)
+            )
+                .setApplicationName(APPLICATION_NAME)
+                .build();
+        } catch (Exception e) {
+            // the transport is only closed by callers once a client exists
+            GoogleHttpTransports.shutdown(transport);
+            throw e;
         }
-
-        var rScopes = runContext.render(this.getScopes()).asList(String.class);
-        credentials = credentials.createScoped(rScopes);
-
-        return new Calendar.Builder(
-            transport,
-            GsonFactory.getDefaultInstance(),
-            new HttpCredentialsAdapter(credentials)
-        )
-            .setApplicationName(APPLICATION_NAME)
-            .build();
     }
 }
