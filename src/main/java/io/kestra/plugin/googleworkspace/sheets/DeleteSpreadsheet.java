@@ -1,6 +1,10 @@
 package io.kestra.plugin.googleworkspace.sheets;
 
+import java.util.List;
+
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
+import com.google.api.services.drive.Drive;
+import com.google.api.services.drive.DriveScopes;
 import com.google.api.services.sheets.v4.Sheets;
 
 import io.kestra.core.models.annotations.Example;
@@ -8,13 +12,13 @@ import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.googleworkspace.drive.Delete;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -60,27 +64,38 @@ public class DeleteSpreadsheet extends AbstractSheet implements RunnableTask<Del
     @Override
     public Output run(RunContext runContext) throws Exception {
         Sheets services = this.connection(runContext);
-
-        String spreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
-
         try {
-            services.spreadsheets()
-                .get(spreadsheetId)
+
+            String spreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
+
+            try {
+                services.spreadsheets()
+                    .get(spreadsheetId)
+                    .execute();
+            } catch (GoogleJsonResponseException exception) {
+                throw new IllegalArgumentException("Spreadsheet not found: " + spreadsheetId);
+            }
+
+            // Sheets scope cannot delete a file, so Drive gets its own credentials on the same transport
+            var transport = services.getRequestFactory().getTransport();
+            var driveCredentials = this.credentials(runContext, transport, Property.ofValue(List.of(DriveScopes.DRIVE)));
+            var drive = new Drive.Builder(transport, JSON_FACTORY, driveCredentials)
+                .setApplicationName("Kestra")
+                .build();
+
+            drive.files()
+                .delete(spreadsheetId)
+                .setSupportsAllDrives(true)
                 .execute();
-        } catch (GoogleJsonResponseException exception) {
-            throw new IllegalArgumentException("Spreadsheet not found: " + spreadsheetId);
+
+            runContext.logger().debug("Deleted '{}'", spreadsheetId);
+
+            return Output.builder()
+                .spreadsheetId(spreadsheetId)
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(services);
         }
-
-        Delete delete = Delete.builder()
-            .serviceAccount(this.serviceAccount)
-            .fileId(Property.ofValue(spreadsheetId))
-            .build();
-
-        Delete.Output output = delete.run(runContext);
-
-        return Output.builder()
-            .spreadsheetId(output.getFileId())
-            .build();
     }
 
     @Getter

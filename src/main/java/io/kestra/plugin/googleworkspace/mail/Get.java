@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -97,20 +98,24 @@ public class Get extends AbstractMail implements RunnableTask<Get.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Gmail gmail = this.connection(runContext);
+        try {
 
-        var rMessageId = runContext.render(this.messageId).as(String.class)
-            .orElseThrow(() -> new IllegalArgumentException("messageId is required"));
+            var rMessageId = runContext.render(this.messageId).as(String.class)
+                .orElseThrow(() -> new IllegalArgumentException("messageId is required"));
 
-        var rFormat = runContext.render(this.format).as(String.class).orElse("full");
+            var rFormat = runContext.render(this.format).as(String.class).orElse("full");
 
-        Gmail.Users.Messages.Get request = gmail.users().messages().get("me", rMessageId);
-        request.setFormat(rFormat);
+            Gmail.Users.Messages.Get request = gmail.users().messages().get("me", rMessageId);
+            request.setFormat(rFormat);
 
-        Message message = request.execute();
+            Message message = request.execute();
 
-        return Output.builder()
-            .message(convertMessage(message))
-            .build();
+            return Output.builder()
+                .message(convertMessage(message))
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(gmail);
+        }
     }
 
     private io.kestra.plugin.googleworkspace.mail.models.Message convertMessage(Message message) {

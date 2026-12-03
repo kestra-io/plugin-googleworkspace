@@ -16,6 +16,7 @@ import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -68,35 +69,39 @@ public class ReadRange extends AbstractRead implements RunnableTask<ReadRange.Ou
     @Override
     public ReadRange.Output run(RunContext runContext) throws Exception {
         Sheets service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        ValueRange response = service.spreadsheets()
-            .values()
-            .get(
-                runContext.render(spreadsheetId).as(String.class).orElseThrow(),
-                runContext.render(range).as(String.class).orElse(null)
-            )
-            .set("valueRenderOption", runContext.render(this.valueRender).as(ValueRender.class).orElseThrow().name())
-            .set("dateTimeRenderOption", runContext.render(this.dateTimeRender).as(DateTimeRender.class).orElseThrow().name())
-            .execute();
+            ValueRange response = service.spreadsheets()
+                .values()
+                .get(
+                    runContext.render(spreadsheetId).as(String.class).orElseThrow(),
+                    runContext.render(range).as(String.class).orElse(null)
+                )
+                .set("valueRenderOption", runContext.render(this.valueRender).as(ValueRender.class).orElseThrow().name())
+                .set("dateTimeRenderOption", runContext.render(this.dateTimeRender).as(DateTimeRender.class).orElseThrow().name())
+                .execute();
 
-        List<Object> values = this.transform(response.getValues(), runContext);
+            List<Object> values = this.transform(response.getValues(), runContext);
 
-        logger.info("Fetch {} rows from range '{}'", values.size(), response.getRange());
+            logger.info("Fetch {} rows from range '{}'", values.size(), response.getRange());
 
-        Output.OutputBuilder builder = Output.builder()
-            .size(values.size());
+            Output.OutputBuilder builder = Output.builder()
+                .size(values.size());
 
-        if (runContext.render(this.fetch).as(Boolean.class).orElseThrow()) {
-            builder.rows(values);
-        } else {
-            builder.uri(runContext.storage().putFile(this.store(runContext, values)));
+            if (runContext.render(this.fetch).as(Boolean.class).orElseThrow()) {
+                builder.rows(values);
+            } else {
+                builder.uri(runContext.storage().putFile(this.store(runContext, values)));
+            }
+
+            runContext.metric(Counter.of("rows", values.size()));
+
+            return builder
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        runContext.metric(Counter.of("rows", values.size()));
-
-        return builder
-            .build();
     }
 
     @Builder

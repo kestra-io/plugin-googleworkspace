@@ -9,6 +9,7 @@ import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -55,23 +56,27 @@ public class InsertEvent extends AbstractInsertEvent implements RunnableTask<Ins
     @Override
     public Output run(RunContext runContext) throws Exception {
         Calendar service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        Event eventMetadata = event(runContext);
+            Event eventMetadata = event(runContext);
 
-        var renderedCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
-        Event event = service
-            .events()
-            .insert(renderedCalendarId, eventMetadata)
-            .setFields("id")
-            .execute();
+            var renderedCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
+            Event event = service
+                .events()
+                .insert(renderedCalendarId, eventMetadata)
+                .setFields("id")
+                .execute();
 
-        logger.debug("Inserted event '{}' in calendar '{}'", event.getId(), renderedCalendarId);
+            logger.debug("Inserted event '{}' in calendar '{}'", event.getId(), renderedCalendarId);
 
-        return Output
-            .builder()
-            .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(event))
-            .build();
+            return Output
+                .builder()
+                .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(event))
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     @Builder

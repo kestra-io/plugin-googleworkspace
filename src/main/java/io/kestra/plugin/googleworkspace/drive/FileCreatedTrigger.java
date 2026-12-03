@@ -24,6 +24,7 @@ import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -175,10 +176,17 @@ public class FileCreatedTrigger extends AbstractDriveTrigger implements PollingT
 
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
+        var driveService = from(conditionContext.getRunContext());
+        try {
+            return poll(conditionContext, context, driveService);
+        } finally {
+            GoogleHttpTransports.shutdown(driveService);
+        }
+    }
+
+    private Optional<Execution> poll(ConditionContext conditionContext, TriggerContext context, Drive driveService) throws Exception {
         var runContext = conditionContext.getRunContext();
         var logger = runContext.logger();
-
-        var driveService = from(runContext);
 
         var lastCreatedTime = context.getNextExecutionDate() != null
             ? context.getNextExecutionDate().toInstant().minus((TemporalAmount) this.interval)

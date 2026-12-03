@@ -20,6 +20,7 @@ import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -77,75 +78,79 @@ public class Read extends AbstractRead implements RunnableTask<Read.Output> {
     @Override
     public Read.Output run(RunContext runContext) throws Exception {
         Sheets service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        Spreadsheet spreadsheet = service.spreadsheets()
-            .get(runContext.render(spreadsheetId).as(String.class).orElseThrow())
-            .execute();
+            Spreadsheet spreadsheet = service.spreadsheets()
+                .get(runContext.render(spreadsheetId).as(String.class).orElseThrow())
+                .execute();
 
-        var rIncludedSheetsTitle = runContext.render(this.selectedSheetsTitle).asList(String.class);
+            var rIncludedSheetsTitle = runContext.render(this.selectedSheetsTitle).asList(String.class);
 
-        List<Sheet> selectedSheets = spreadsheet
-            .getSheets()
-            .stream()
-            .filter(sheet -> rIncludedSheetsTitle.isEmpty() || rIncludedSheetsTitle.contains(sheet.getProperties().getTitle()))
-            .collect(Collectors.toList());
+            List<Sheet> selectedSheets = spreadsheet
+                .getSheets()
+                .stream()
+                .filter(sheet -> rIncludedSheetsTitle.isEmpty() || rIncludedSheetsTitle.contains(sheet.getProperties().getTitle()))
+                .collect(Collectors.toList());
 
-        runContext.metric(Counter.of("sheets", spreadsheet.getSheets().size()));
+            runContext.metric(Counter.of("sheets", spreadsheet.getSheets().size()));
 
-        // generate range
-        List<String> ranges = selectedSheets
-            .stream()
-            .map(
-                s -> s.getProperties().getTitle() + "!R1C1:" +
-                    "R" + s.getProperties().getGridProperties().getRowCount() +
-                    "C" + s.getProperties().getGridProperties().getColumnCount()
-            )
-            .collect(Collectors.toList());
+            // generate range
+            List<String> ranges = selectedSheets
+                .stream()
+                .map(
+                    s -> s.getProperties().getTitle() + "!R1C1:" +
+                        "R" + s.getProperties().getGridProperties().getRowCount() +
+                        "C" + s.getProperties().getGridProperties().getColumnCount()
+                )
+                .collect(Collectors.toList());
 
-        // batch get all ranges
-        BatchGetValuesResponse batchGet = service.spreadsheets().values()
-            .batchGet(runContext.render(spreadsheetId).as(String.class).orElseThrow())
-            .setRanges(ranges)
-            .set("valueRenderOption", runContext.render(this.valueRender).as(ValueRender.class).orElseThrow().name())
-            .set("dateTimeRenderOption", runContext.render(this.dateTimeRender).as(DateTimeRender.class).orElseThrow().name())
-            .execute();
+            // batch get all ranges
+            BatchGetValuesResponse batchGet = service.spreadsheets().values()
+                .batchGet(runContext.render(spreadsheetId).as(String.class).orElseThrow())
+                .setRanges(ranges)
+                .set("valueRenderOption", runContext.render(this.valueRender).as(ValueRender.class).orElseThrow().name())
+                .set("dateTimeRenderOption", runContext.render(this.dateTimeRender).as(DateTimeRender.class).orElseThrow().name())
+                .execute();
 
-        // read values
-        Map<String, List<Object>> rows = new HashMap<>();
-        Map<String, URI> uris = new HashMap<>();
-        AtomicInteger rowsCount = new AtomicInteger();
+            // read values
+            Map<String, List<Object>> rows = new HashMap<>();
+            Map<String, URI> uris = new HashMap<>();
+            AtomicInteger rowsCount = new AtomicInteger();
 
-        for (int index = 0; index < selectedSheets.size(); index++) {
-            ValueRange valueRange = batchGet.getValueRanges().get(index);
-            Sheet sheet = selectedSheets.get(index);
+            for (int index = 0; index < selectedSheets.size(); index++) {
+                ValueRange valueRange = batchGet.getValueRanges().get(index);
+                Sheet sheet = selectedSheets.get(index);
 
-            var count = valueRange.getValues() == null ? 0 : valueRange.getValues().size();
-            logger.info("Fetch {} rows from range '{}'", count, valueRange.getRange());
-            rowsCount.addAndGet(count);
+                var count = valueRange.getValues() == null ? 0 : valueRange.getValues().size();
+                logger.info("Fetch {} rows from range '{}'", count, valueRange.getRange());
+                rowsCount.addAndGet(count);
 
-            List<Object> values = this.transform(valueRange.getValues(), runContext);
+                List<Object> values = this.transform(valueRange.getValues(), runContext);
+
+                if (runContext.render(this.fetch).as(Boolean.class).orElseThrow()) {
+                    rows.put(sheet.getProperties().getTitle(), values);
+                } else {
+                    uris.put(sheet.getProperties().getTitle(), runContext.storage().putFile(this.store(runContext, values)));
+                }
+            }
+
+            Output.OutputBuilder builder = Output.builder()
+                .size(rowsCount.get());
 
             if (runContext.render(this.fetch).as(Boolean.class).orElseThrow()) {
-                rows.put(sheet.getProperties().getTitle(), values);
+                builder.rows(rows);
             } else {
-                uris.put(sheet.getProperties().getTitle(), runContext.storage().putFile(this.store(runContext, values)));
+                builder.uris(uris);
             }
+
+            runContext.metric(Counter.of("rows", rowsCount.get()));
+
+            return builder
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        Output.OutputBuilder builder = Output.builder()
-            .size(rowsCount.get());
-
-        if (runContext.render(this.fetch).as(Boolean.class).orElseThrow()) {
-            builder.rows(rows);
-        } else {
-            builder.uris(uris);
-        }
-
-        runContext.metric(Counter.of("rows", rowsCount.get()));
-
-        return builder
-            .build();
     }
 
     @Builder

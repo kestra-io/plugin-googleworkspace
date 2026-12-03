@@ -16,6 +16,7 @@ import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.googleworkspace.AbstractTask;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -30,7 +31,15 @@ public abstract class AbstractSheet extends AbstractTask {
     protected Property<List<String>> scopes = Property.ofValue(List.of(SheetsScopes.SPREADSHEETS));
 
     protected Sheets connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpCredentialsAdapter credentials = this.credentials(runContext);
+        var transport = this.httpTransport(runContext);
+        HttpCredentialsAdapter credentials;
+        try {
+            credentials = this.credentials(runContext, transport);
+        } catch (Exception e) {
+            // the transport is only closed by callers once a client exists
+            GoogleHttpTransports.shutdown(transport);
+            throw e;
+        }
 
         HttpRequestInitializer initializer = request ->
         {
@@ -48,7 +57,7 @@ public abstract class AbstractSheet extends AbstractTask {
             );
         };
 
-        return new Sheets.Builder(this.netHttpTransport(), JSON_FACTORY, initializer)
+        return new Sheets.Builder(transport, JSON_FACTORY, initializer)
             .setApplicationName("Kestra")
             .build();
     }

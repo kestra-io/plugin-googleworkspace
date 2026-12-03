@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -73,16 +74,20 @@ public class DeleteEvent extends AbstractCalendar implements RunnableTask<VoidOu
     @Override
     public VoidOutput run(RunContext runContext) throws Exception {
         Calendar service = this.connection(runContext);
+        try {
 
-        String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
-        String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
-        String rSendUpdates = runContext.render(sendUpdates).as(String.class).orElse("none");
+            String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
+            String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
+            String rSendUpdates = runContext.render(sendUpdates).as(String.class).orElse("none");
 
-        service.events()
-            .delete(rCalendarId, rEventId)
-            .setSendUpdates(rSendUpdates)
-            .execute();
+            service.events()
+                .delete(rCalendarId, rEventId)
+                .setSendUpdates(rSendUpdates)
+                .execute();
 
-        return null;
+            return null;
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 }

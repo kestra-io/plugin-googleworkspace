@@ -21,6 +21,7 @@ import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.*;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -191,6 +192,18 @@ public class SheetModifiedTrigger extends AbstractSheetTrigger implements Pollin
 
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
+        var runContext = conditionContext.getRunContext();
+        var transport = this.httpTransport(runContext);
+        try {
+            var drive = this.driveConnection(runContext, transport);
+            var sheets = this.sheetsConnection(runContext, transport);
+            return poll(conditionContext, context, drive, sheets);
+        } finally {
+            GoogleHttpTransports.shutdown(transport);
+        }
+    }
+
+    private Optional<Execution> poll(ConditionContext conditionContext, TriggerContext context, Drive drive, Sheets sheets) throws Exception {
 
         var runContext = conditionContext.getRunContext();
         var logger = runContext.logger();
@@ -201,9 +214,6 @@ public class SheetModifiedTrigger extends AbstractSheetTrigger implements Pollin
         Boolean rIncludeDetails = runContext.render(includeDetails).as(Boolean.class).orElse(false);
 
         logger.debug("Checking spreadsheet {} for modification", rSpreadsheetId);
-
-        Drive drive = this.driveConnection(runContext);
-        Sheets sheets = this.sheetsConnection(runContext);
 
         // Fetch revisions from drive API
         List<Revision> revisions;

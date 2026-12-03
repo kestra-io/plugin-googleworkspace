@@ -22,6 +22,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -145,80 +146,84 @@ public class UpdateEvent extends AbstractCalendar implements RunnableTask<Update
     @Override
     public Output run(RunContext runContext) throws Exception {
         Calendar service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
-        String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
-        Boolean rPatch = runContext.render(patch).as(Boolean.class).orElse(true);
-        String rSendUpdates = runContext.render(sendUpdates).as(String.class).orElse("none");
-        String rSummary = runContext.render(summary).as(String.class).orElse(null);
-        String rDescription = (description != null) ? runContext.render(description) : null;
-        String rLocation = runContext.render(location).as(String.class).orElse(null);
-        String rStartDateTime = (startTime != null) ? runContext.render(startTime.getDateTime()).as(String.class).orElse(null) : null;
-        String rStartTimeZone = (startTime != null) ? runContext.render(startTime.getTimeZone()).as(String.class).orElse(null) : null;
-        String rEndDateTime = (endTime != null) ? runContext.render(endTime.getDateTime()).as(String.class).orElse(null) : null;
-        String rEndTimeZone = (endTime != null) ? runContext.render(endTime.getTimeZone()).as(String.class).orElse(null) : null;
+            String rCalendarId = runContext.render(calendarId).as(String.class).orElseThrow();
+            String rEventId = runContext.render(eventId).as(String.class).orElseThrow();
+            Boolean rPatch = runContext.render(patch).as(Boolean.class).orElse(true);
+            String rSendUpdates = runContext.render(sendUpdates).as(String.class).orElse("none");
+            String rSummary = runContext.render(summary).as(String.class).orElse(null);
+            String rDescription = (description != null) ? runContext.render(description) : null;
+            String rLocation = runContext.render(location).as(String.class).orElse(null);
+            String rStartDateTime = (startTime != null) ? runContext.render(startTime.getDateTime()).as(String.class).orElse(null) : null;
+            String rStartTimeZone = (startTime != null) ? runContext.render(startTime.getTimeZone()).as(String.class).orElse(null) : null;
+            String rEndDateTime = (endTime != null) ? runContext.render(endTime.getDateTime()).as(String.class).orElse(null) : null;
+            String rEndTimeZone = (endTime != null) ? runContext.render(endTime.getTimeZone()).as(String.class).orElse(null) : null;
 
-        List<EventAttendee> rAttendees = null;
-        if (attendees != null) {
-            rAttendees = new ArrayList<>();
-            for (var a : attendees) {
-                String rDisplayName = runContext.render(a.getDisplayName()).as(String.class).orElse(null);
-                String rEmail = runContext.render(a.getEmail()).as(String.class).orElse(null);
-                rAttendees.add(new EventAttendee().setDisplayName(rDisplayName).setEmail(rEmail));
+            List<EventAttendee> rAttendees = null;
+            if (attendees != null) {
+                rAttendees = new ArrayList<>();
+                for (var a : attendees) {
+                    String rDisplayName = runContext.render(a.getDisplayName()).as(String.class).orElse(null);
+                    String rEmail = runContext.render(a.getEmail()).as(String.class).orElse(null);
+                    rAttendees.add(new EventAttendee().setDisplayName(rDisplayName).setEmail(rEmail));
+                }
             }
+
+            String rStatus = runContext.render(status).as(String.class).orElse(null);
+
+            Event rBody = new Event();
+
+            if (rSummary != null) {
+                rBody.setSummary(rSummary);
+            }
+
+            if (rDescription != null) {
+                rBody.setDescription(rDescription);
+            }
+
+            if (rLocation != null) {
+                rBody.setLocation(rLocation);
+            }
+
+            if (rStartDateTime != null || rStartTimeZone != null) {
+                rBody.setStart(
+                    new EventDateTime()
+                        .setDateTime(rStartDateTime != null ? new DateTime(rStartDateTime) : null)
+                        .setTimeZone(rStartTimeZone)
+                );
+
+            }
+
+            if (rEndDateTime != null || rEndTimeZone != null) {
+                rBody.setEnd(
+                    new EventDateTime()
+                        .setDateTime(rEndDateTime != null ? new DateTime(rEndDateTime) : null)
+                        .setTimeZone(rEndTimeZone)
+                );
+            }
+
+            if (rAttendees != null) {
+                rBody.setAttendees(rAttendees);
+            }
+
+            if (rStatus != null) {
+                rBody.setStatus(rStatus);
+            }
+
+            Event updatedEvent = rPatch
+                ? service.events().patch(rCalendarId, rEventId, rBody).setSendUpdates(rSendUpdates).execute()
+                : service.events().update(rCalendarId, rEventId, rBody).setSendUpdates(rSendUpdates).execute();
+
+            logger.debug("{} event '{}' in calendar '{}'", rPatch ? "Patched" : "Updated", rEventId, rCalendarId);
+
+            return Output.builder()
+                .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(updatedEvent))
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        String rStatus = runContext.render(status).as(String.class).orElse(null);
-
-        Event rBody = new Event();
-
-        if (rSummary != null) {
-            rBody.setSummary(rSummary);
-        }
-
-        if (rDescription != null) {
-            rBody.setDescription(rDescription);
-        }
-
-        if (rLocation != null) {
-            rBody.setLocation(rLocation);
-        }
-
-        if (rStartDateTime != null || rStartTimeZone != null) {
-            rBody.setStart(
-                new EventDateTime()
-                    .setDateTime(rStartDateTime != null ? new DateTime(rStartDateTime) : null)
-                    .setTimeZone(rStartTimeZone)
-            );
-
-        }
-
-        if (rEndDateTime != null || rEndTimeZone != null) {
-            rBody.setEnd(
-                new EventDateTime()
-                    .setDateTime(rEndDateTime != null ? new DateTime(rEndDateTime) : null)
-                    .setTimeZone(rEndTimeZone)
-            );
-        }
-
-        if (rAttendees != null) {
-            rBody.setAttendees(rAttendees);
-        }
-
-        if (rStatus != null) {
-            rBody.setStatus(rStatus);
-        }
-
-        Event updatedEvent = rPatch
-            ? service.events().patch(rCalendarId, rEventId, rBody).setSendUpdates(rSendUpdates).execute()
-            : service.events().update(rCalendarId, rEventId, rBody).setSendUpdates(rSendUpdates).execute();
-
-        logger.debug("{} event '{}' in calendar '{}'", rPatch ? "Patched" : "Updated", rEventId, rCalendarId);
-
-        return Output.builder()
-            .event(io.kestra.plugin.googleworkspace.calendar.models.Event.of(updatedEvent))
-            .build();
     }
 
     @Builder

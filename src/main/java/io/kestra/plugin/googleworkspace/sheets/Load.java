@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -92,25 +93,29 @@ public class Load extends AbstractLoad implements RunnableTask<Load.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Sheets service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        URI from = URI.create(runContext.render(this.from).as(String.class).orElseThrow());
-        List<List<Object>> values = this.parse(runContext, from);
+            URI from = URI.create(runContext.render(this.from).as(String.class).orElseThrow());
+            List<List<Object>> values = this.parse(runContext, from);
 
-        String rSpreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
-        String rTargetRange = runContext.render(this.range).as(String.class).orElseThrow();
-        InsertType rMode = runContext.render(this.insertType).as(InsertType.class).orElse(InsertType.UPDATE);
+            String rSpreadsheetId = runContext.render(this.spreadsheetId).as(String.class).orElseThrow();
+            String rTargetRange = runContext.render(this.range).as(String.class).orElseThrow();
+            InsertType rMode = runContext.render(this.insertType).as(InsertType.class).orElse(InsertType.UPDATE);
 
-        ValueRange body = new ValueRange().setValues(values);
+            ValueRange body = new ValueRange().setValues(values);
 
-        WriteResult r = executeWrite(service, rSpreadsheetId, rTargetRange, body, rMode);
-        logger.debug("Rows updated '{}', columns '{}', range '{}'", r.rows(), r.columns(), r.range());
+            WriteResult r = executeWrite(service, rSpreadsheetId, rTargetRange, body, rMode);
+            logger.debug("Rows updated '{}', columns '{}', range '{}'", r.rows(), r.columns(), r.range());
 
-        return Output.builder()
-            .range(r.range())
-            .rows(r.rows())
-            .columns(r.columns())
-            .build();
+            return Output.builder()
+                .range(r.range())
+                .rows(r.rows())
+                .columns(r.columns())
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     private static WriteResult executeWrite(Sheets service, String spreadsheetId, String range, ValueRange body, InsertType mode) throws Exception {

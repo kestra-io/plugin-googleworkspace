@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -51,20 +52,24 @@ public class Delete extends AbstractDrive implements RunnableTask<Delete.Output>
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
-        String id = runContext.render(this.fileId).as(String.class).orElse(null);
+        try {
+            Logger logger = runContext.logger();
+            String id = runContext.render(this.fileId).as(String.class).orElse(null);
 
-        service.files()
-            .delete(id)
-            .setSupportsAllDrives(true)
-            .execute();
+            service.files()
+                .delete(id)
+                .setSupportsAllDrives(true)
+                .execute();
 
-        logger.debug("Deleted '{}'", id);
+            logger.debug("Deleted '{}'", id);
 
-        return Output
-            .builder()
-            .fileId(id)
-            .build();
+            return Output
+                .builder()
+                .fileId(id)
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     @Builder

@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -43,6 +44,26 @@ import io.kestra.core.models.annotations.PluginProperty;
                     query: |
                       mimeType = 'application/vnd.google-apps.folder'
                       and '1z2GZgLEX12BN9zbVE6TodrCHyTRMj_ka' in parents
+                """
+        ),
+        @Example(
+            title = "List Drive files through an authenticated HTTP proxy",
+            full = true,
+            code = """
+                id: googleworkspace_drive_list_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: list
+                    type: io.kestra.plugin.googleworkspace.drive.List
+                    serviceAccount: "{{ secret('GOOGLE_SERVICE_ACCOUNT') }}"
+                    query: "mimeType = 'application/vnd.google-apps.folder'"
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: kestra
+                      password: "{{ secret('PROXY_PASSWORD') }}"
                 """
         )
     },
@@ -76,33 +97,37 @@ public class List extends AbstractDrive implements RunnableTask<List.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        String query = this.query != null ? runContext.render(this.query).as(String.class).orElseThrow() : null;
+            String query = this.query != null ? runContext.render(this.query).as(String.class).orElseThrow() : null;
 
-        Drive.Files.List list = service.files()
-            .list()
-            .setFields("nextPageToken, files(id, name, size, version, createdTime, parents, trashed)")
-            .setQ(query);
+            Drive.Files.List list = service.files()
+                .list()
+                .setFields("nextPageToken, files(id, name, size, version, createdTime, parents, trashed)")
+                .setQ(query);
 
-        if (this.corpora != null) {
-            list.setCorpora(
-                runContext.render(this.corpora).asList(Corpora.class)
-                    .stream()
-                    .map(Enum::name)
-                    .collect(Collectors.joining(","))
-            );
+            if (this.corpora != null) {
+                list.setCorpora(
+                    runContext.render(this.corpora).asList(Corpora.class)
+                        .stream()
+                        .map(Enum::name)
+                        .collect(Collectors.joining(","))
+                );
+            }
+
+            java.util.List<File> files = this.list(list);
+
+            runContext.metric(Counter.of("size", files.size()));
+            logger.debug("Found '{}' files from  query'{}'", files.size(), query);
+
+            return Output
+                .builder()
+                .files(files)
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
         }
-
-        java.util.List<File> files = this.list(list);
-
-        runContext.metric(Counter.of("size", files.size()));
-        logger.debug("Found '{}' files from  query'{}'", files.size(), query);
-
-        return Output
-            .builder()
-            .files(files)
-            .build();
     }
 
     protected java.util.List<File> list(Drive.Files.List list) throws IOException {

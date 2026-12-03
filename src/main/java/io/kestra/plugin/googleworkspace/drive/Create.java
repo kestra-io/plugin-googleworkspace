@@ -9,6 +9,7 @@ import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -44,23 +45,27 @@ public class Create extends AbstractCreate implements RunnableTask<Create.Output
     @Override
     public Output run(RunContext runContext) throws Exception {
         Drive service = this.connection(runContext);
-        Logger logger = runContext.logger();
+        try {
+            Logger logger = runContext.logger();
 
-        File fileMetadata = file(runContext);
+            File fileMetadata = file(runContext);
 
-        File file = service
-            .files()
-            .create(fileMetadata)
-            .setFields("id, name, size, version, createdTime, parents, trashed")
-            .setSupportsAllDrives(true)
-            .execute();
+            File file = service
+                .files()
+                .create(fileMetadata)
+                .setFields("id, name, size, version, createdTime, parents, trashed")
+                .setSupportsAllDrives(true)
+                .execute();
 
-        logger.debug("Created '{}' in '{}'", file.getName(), file.getParents());
+            logger.debug("Created '{}' in '{}'", file.getName(), file.getParents());
 
-        return Output
-            .builder()
-            .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
-            .build();
+            return Output
+                .builder()
+                .file(io.kestra.plugin.googleworkspace.drive.models.File.of(file))
+                .build();
+        } finally {
+            GoogleHttpTransports.shutdown(service);
+        }
     }
 
     @Builder

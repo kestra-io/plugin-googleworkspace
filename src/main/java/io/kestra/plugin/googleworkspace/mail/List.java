@@ -25,6 +25,7 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.publisher.Flux;
 import io.kestra.core.models.annotations.PluginProperty;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 
 @SuperBuilder
 @ToString
@@ -134,71 +135,75 @@ public class List extends AbstractMail implements RunnableTask<List.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
         Gmail gmail = this.connection(runContext);
+        try {
 
-        Gmail.Users.Messages.List request = gmail.users().messages().list("me");
+            Gmail.Users.Messages.List request = gmail.users().messages().list("me");
 
-        // Set query parameters
-        var rQuery = runContext.render(this.query).as(String.class).orElse(null);
-        if (rQuery != null && !rQuery.trim().isEmpty()) {
-            request.setQ(rQuery);
-        }
+            // Set query parameters
+            var rQuery = runContext.render(this.query).as(String.class).orElse(null);
+            if (rQuery != null && !rQuery.trim().isEmpty()) {
+                request.setQ(rQuery);
+            }
 
-        var rLabelIds = runContext.render(this.labelIds).asList(String.class);
-        if (rLabelIds != null && !rLabelIds.isEmpty()) {
-            request.setLabelIds(rLabelIds);
-        }
+            var rLabelIds = runContext.render(this.labelIds).asList(String.class);
+            if (rLabelIds != null && !rLabelIds.isEmpty()) {
+                request.setLabelIds(rLabelIds);
+            }
 
-        var rMaxResults = runContext.render(this.maxResults).as(Integer.class).orElse(100);
-        request.setMaxResults((long) Math.min(rMaxResults, 500)); // Gmail API limit is 500
+            var rMaxResults = runContext.render(this.maxResults).as(Integer.class).orElse(100);
+            request.setMaxResults((long) Math.min(rMaxResults, 500)); // Gmail API limit is 500
 
-        var rIncludeSpamTrash = runContext.render(this.includeSpamTrash).as(Boolean.class).orElse(false);
-        request.setIncludeSpamTrash(rIncludeSpamTrash);
+            var rIncludeSpamTrash = runContext.render(this.includeSpamTrash).as(Boolean.class).orElse(false);
+            request.setIncludeSpamTrash(rIncludeSpamTrash);
 
-        // Execute the request
-        ListMessagesResponse response = request.execute();
+            // Execute the request
+            ListMessagesResponse response = request.execute();
 
-        java.util.List<Message> messages = response.getMessages();
-        if (messages == null) {
-            messages = new ArrayList<>();
-        }
+            java.util.List<Message> messages = response.getMessages();
+            if (messages == null) {
+                messages = new ArrayList<>();
+            }
 
-        // Transform Gmail messages to our message model
-        java.util.List<io.kestra.plugin.googleworkspace.mail.models.Message> transformedMessages = messages.stream()
-            .map(
-                msg -> io.kestra.plugin.googleworkspace.mail.models.Message.builder()
-                    .id(msg.getId())
-                    .threadId(msg.getThreadId())
-                    .build()
-            )
-            .toList();
+            // Transform Gmail messages to our message model
+            java.util.List<io.kestra.plugin.googleworkspace.mail.models.Message> transformedMessages = messages.stream()
+                .map(
+                    msg -> io.kestra.plugin.googleworkspace.mail.models.Message.builder()
+                        .id(msg.getId())
+                        .threadId(msg.getThreadId())
+                        .build()
+                )
+                .toList();
 
-        // Handle different fetch types
-        var rFetchType = runContext.render(this.fetchType).as(FetchType.class).orElse(FetchType.FETCH);
-        Output.OutputBuilder output = Output.builder()
-            .resultSizeEstimate(response.getResultSizeEstimate() != null ? response.getResultSizeEstimate().intValue() : 0)
-            .nextPageToken(response.getNextPageToken());
+            // Handle different fetch types
+            var rFetchType = runContext.render(this.fetchType).as(FetchType.class).orElse(FetchType.FETCH);
+            Output.OutputBuilder output = Output.builder()
+                .resultSizeEstimate(response.getResultSizeEstimate() != null ? response.getResultSizeEstimate().intValue() : 0)
+                .nextPageToken(response.getNextPageToken());
 
-        switch (rFetchType) {
-            case FETCH_ONE -> {
-                if (!transformedMessages.isEmpty()) {
-                    output.message(transformedMessages.get(0));
+            switch (rFetchType) {
+                case FETCH_ONE -> {
+                    if (!transformedMessages.isEmpty()) {
+                        output.message(transformedMessages.get(0));
+                    }
+                }
+                case STORE -> {
+                    if (!transformedMessages.isEmpty()) {
+                        File tempFile = this.storeMessages(runContext, transformedMessages);
+                        output.uri(runContext.storage().putFile(tempFile));
+                    }
+                }
+                case FETCH -> {
+                    output.messages(transformedMessages);
+                }
+                case NONE -> {
+                    // No output needed
                 }
             }
-            case STORE -> {
-                if (!transformedMessages.isEmpty()) {
-                    File tempFile = this.storeMessages(runContext, transformedMessages);
-                    output.uri(runContext.storage().putFile(tempFile));
-                }
-            }
-            case FETCH -> {
-                output.messages(transformedMessages);
-            }
-            case NONE -> {
-                // No output needed
-            }
-        }
 
-        return output.build();
+            return output.build();
+        } finally {
+            GoogleHttpTransports.shutdown(gmail);
+        }
     }
 
     private File storeMessages(RunContext runContext, java.util.List<io.kestra.plugin.googleworkspace.mail.models.Message> messages) throws IOException {

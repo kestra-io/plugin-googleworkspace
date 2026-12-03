@@ -4,9 +4,8 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.List;
 
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.http.HttpRequest;
-import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.json.JsonFactory;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.services.gmail.Gmail;
@@ -17,9 +16,11 @@ import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.UserCredentials;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.GoogleHttpTransports;
 import io.kestra.plugin.googleworkspace.OAuthInterface;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -76,18 +77,35 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
         )
     );
 
+    @Schema(
+        title = "Proxy",
+        description = """
+            Proxy used for the Google API calls and the OAuth token requests. Set `type: HTTP`, `address` and `port`, plus `username` and `password` for basic authentication.
+            `type: SOCKS` is supported without authentication. Calls to the Google metadata server always bypass the proxy.
+            """
+    )
+    @PluginProperty(group = "connection")
+    protected ProxyConfiguration proxy;
+
     @Builder.Default
     protected Property<Integer> readTimeout = Property.ofValue(120);
 
     protected Gmail connection(RunContext runContext) throws IllegalVariableEvaluationException, IOException, GeneralSecurityException {
-        HttpCredentialsAdapter credentials = this.oauthCredentials(runContext);
+        var transport = this.httpTransport(runContext);
+        try {
+            var credentials = this.oauthCredentials(runContext, transport);
 
-        return new Gmail.Builder(this.netHttpTransport(), JSON_FACTORY, credentials)
-            .setApplicationName("Kestra")
-            .build();
+            return new Gmail.Builder(transport, JSON_FACTORY, credentials)
+                .setApplicationName("Kestra")
+                .build();
+        } catch (Exception e) {
+            // the transport is only closed by callers once a client exists
+            GoogleHttpTransports.shutdown(transport);
+            throw e;
+        }
     }
 
-    protected HttpCredentialsAdapter oauthCredentials(RunContext runContext) throws IllegalVariableEvaluationException, IOException {
+    protected HttpCredentialsAdapter oauthCredentials(RunContext runContext, HttpTransport transport) throws IllegalVariableEvaluationException, IOException {
         // Get OAuth parameters
         String rClientId = runContext.render(this.clientId).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("clientId is required for OAuth authentication"));
@@ -103,6 +121,7 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
 
         // Create UserCredentials for OAuth
         UserCredentials.Builder credentialsBuilder = UserCredentials.newBuilder()
+            .setHttpTransportFactory(GoogleHttpTransports.factory(transport))
             .setClientId(rClientId)
             .setClientSecret(rClientSecret)
             .setRefreshToken(rRefreshToken);
@@ -131,7 +150,7 @@ public abstract class AbstractMail extends Task implements OAuthInterface {
         };
     }
 
-    protected NetHttpTransport netHttpTransport() throws GeneralSecurityException, IOException {
-        return GoogleNetHttpTransport.newTrustedTransport();
+    protected HttpTransport httpTransport(RunContext runContext) throws GeneralSecurityException, IOException, IllegalVariableEvaluationException {
+        return GoogleHttpTransports.transport(runContext, proxy);
     }
 }
