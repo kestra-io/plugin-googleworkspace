@@ -93,6 +93,97 @@ import lombok.experimental.SuperBuilder;
                       }
                 """
         ),
+        @Example(
+            title = "Send a Google Chat card with a header and key/value widgets.",
+            full = true,
+            code = """
+                id: google_chat_card
+                namespace: company.team
+
+                tasks:
+                  - id: send_card
+                    type: io.kestra.plugin.googleworkspace.chat.GoogleChatIncomingWebhook
+                    url: "{{ secret('GOOGLE_WEBHOOK') }}"
+                    payload: |
+                      {
+                        "cardsV2": [
+                          {
+                            "cardId": "deployment-summary",
+                            "card": {
+                              "header": {
+                                "title": "Deployment finished",
+                                "subtitle": "Production"
+                              },
+                              "sections": [
+                                {
+                                  "widgets": [
+                                    {
+                                      "decoratedText": {
+                                        "topLabel": "Service",
+                                        "text": "billing-api"
+                                      }
+                                    },
+                                    {
+                                      "decoratedText": {
+                                        "topLabel": "Version",
+                                        "text": "1.4.2"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                """
+        ),
+        @Example(
+            title = "Send a Google Chat card with a button that opens a link.",
+            full = true,
+            code = """
+                id: google_chat_card_button
+                namespace: company.team
+
+                tasks:
+                  - id: send_card
+                    type: io.kestra.plugin.googleworkspace.chat.GoogleChatIncomingWebhook
+                    url: "{{ secret('GOOGLE_WEBHOOK') }}"
+                    payload: |
+                      {
+                        "cardsV2": [
+                          {
+                            "cardId": "runbook-link",
+                            "card": {
+                              "header": {
+                                "title": "Pipeline needs attention"
+                              },
+                              "sections": [
+                                {
+                                  "widgets": [
+                                    {
+                                      "buttonList": {
+                                        "buttons": [
+                                          {
+                                            "text": "Open runbook",
+                                            "onClick": {
+                                              "openLink": {
+                                                "url": "https://example.com/runbooks/pipeline"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                """
+        ),
     },
     aliases = "io.kestra.plugin.notifications.google.GoogleChatIncomingWebhook"
 )

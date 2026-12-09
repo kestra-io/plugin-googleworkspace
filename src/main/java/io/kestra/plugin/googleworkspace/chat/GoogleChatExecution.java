@@ -4,6 +4,7 @@ import java.util.Map;
 
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
+import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.VoidOutput;
 import io.kestra.core.plugins.notifications.ExecutionInterface;
@@ -13,7 +14,6 @@ import io.kestra.core.runners.RunContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import io.kestra.core.models.annotations.PluginProperty;
 
 @SuperBuilder
 @ToString
@@ -65,9 +65,18 @@ public class GoogleChatExecution extends GoogleChatTemplate implements Execution
     @PluginProperty(group = "destination")
     private Property<String> customMessage;
 
+    @Schema(
+        title = "Send the summary as a card",
+        description = "When true, posts a Google Chat cardsV2 card with a header, execution details and an `Open execution` button instead of the plain text message. Defaults to false"
+    )
+    @Builder.Default
+    @PluginProperty(group = "advanced")
+    private Property<Boolean> useCard = Property.ofValue(false);
+
     @Override
     public VoidOutput run(RunContext runContext) throws Exception {
-        this.templateUri = Property.ofValue("google-chat-template.peb");
+        var isCard = runContext.render(this.useCard).as(Boolean.class).orElse(false);
+        this.templateUri = Property.ofValue(isCard ? "google-chat-card-template.peb" : "google-chat-template.peb");
         this.templateRenderMap = Property.ofValue(ExecutionService.executionMap(runContext, this));
 
         return super.run(runContext);
