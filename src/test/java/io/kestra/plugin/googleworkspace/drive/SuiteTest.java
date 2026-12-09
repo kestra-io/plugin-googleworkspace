@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
 
 import com.google.common.io.CharStreams;
 
@@ -20,7 +21,6 @@ import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
-import io.kestra.plugin.googleworkspace.UtilsTest;
 
 import jakarta.inject.Inject;
 
@@ -29,6 +29,10 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
+@DisabledIf(
+    value = "io.kestra.plugin.googleworkspace.UtilsTest#credentialsMissing",
+    disabledReason = "Disabled for CI/CD"
+)
 class SuiteTest {
     @Inject
     private RunContextFactory runContextFactory;
@@ -74,7 +78,6 @@ class SuiteTest {
             .name(Property.ofValue(IdUtils.create()))
             .parents(Property.ofValue(List.of("1gkUuyf7CmVjEz7QR-Hl9Xx5kdmbk5Lwo")))
             .mimeType(Property.ofValue("application/vnd.google-apps.folder"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Create.Output createRun = create.run(TestsUtils.mockRunContext(runContextFactory, create, Map.of()));
@@ -89,7 +92,6 @@ class SuiteTest {
             .name(Property.ofValue(IdUtils.create()))
             .contentType(Property.ofValue("text/csv"))
             .mimeType(Property.ofValue("application/vnd.google-apps.spreadsheet"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Upload.Output uploadRun = upload.run(TestsUtils.mockRunContext(runContextFactory, upload, Map.of()));
@@ -101,7 +103,6 @@ class SuiteTest {
             .type(Export.class.getName())
             .fileId(Property.ofValue(uploadRun.getFile().getId()))
             .contentType(Property.ofValue("text/csv"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Export.Output exportRun = export.run(TestsUtils.mockRunContext(runContextFactory, export, Map.of()));
@@ -129,7 +130,6 @@ class SuiteTest {
             .name(Property.ofValue(IdUtils.create()))
             .contentType(Property.ofValue("text/csv"))
             .mimeType(Property.ofValue("application/vnd.google-apps.spreadsheet"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Upload.Output upload2Run = upload2.run(TestsUtils.mockRunContext(runContextFactory, upload, Map.of()));
@@ -141,7 +141,6 @@ class SuiteTest {
             .type(Export.class.getName())
             .fileId(Property.ofValue(uploadRun.getFile().getId()))
             .contentType(Property.ofValue("text/csv"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Export.Output exportRun2 = export2.run(TestsUtils.mockRunContext(runContextFactory, export, Map.of()));
@@ -165,7 +164,6 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Delete.class.getName())
             .fileId(Property.ofValue(uploadRun.getFile().getId()))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Delete.Output deleteRun = delete.run(TestsUtils.mockRunContext(runContextFactory, delete, Map.of()));
@@ -176,7 +174,6 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Delete.class.getName())
             .fileId(Property.ofValue(createRun.getFile().getId()))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Delete.Output deleteFolderRun = deleteFolder.run(TestsUtils.mockRunContext(runContextFactory, deleteFolder, Map.of()));
@@ -213,7 +210,6 @@ class SuiteTest {
             .parents(Property.ofValue(List.of("1gkUuyf7CmVjEz7QR-Hl9Xx5kdmbk5Lwo")))
             .name(Property.ofValue(IdUtils.create()))
             .contentType(Property.ofValue("application/zip"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Upload.Output uploadRun = upload.run(TestsUtils.mockRunContext(runContextFactory, upload, Map.of()));
@@ -224,7 +220,6 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Export.class.getName())
             .fileId(Property.ofValue(uploadRun.getFile().getId()))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Download.Output downloadRun = download.run(TestsUtils.mockRunContext(runContextFactory, upload, Map.of()));
@@ -248,7 +243,6 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Delete.class.getName())
             .fileId(Property.ofValue(uploadRun.getFile().getId()))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         Delete.Output deleteRun = delete.run(TestsUtils.mockRunContext(runContextFactory, upload, Map.of()));

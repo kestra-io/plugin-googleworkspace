@@ -33,7 +33,6 @@ class DeleteSpreadsheetTest {
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
             .id(DeleteSpreadsheetTest.class.getSimpleName())
             .title(Property.ofValue("CSV Test Spreadsheet"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         CreateSpreadsheet.Output createOutput = createTask.run(runContext);
@@ -43,7 +42,6 @@ class DeleteSpreadsheetTest {
 
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .spreadsheetId(Property.ofValue(createOutput.getSpreadsheetId()))
             .build();
 
@@ -58,7 +56,6 @@ class DeleteSpreadsheetTest {
 
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .spreadsheetId(Property.ofValue(IdUtils.create()))
             .build();
 
@@ -66,8 +63,6 @@ class DeleteSpreadsheetTest {
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 }

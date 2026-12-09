@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
 import org.mockito.Mockito;
 
 import com.google.api.services.sheets.v4.Sheets;
@@ -19,7 +20,6 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
-import io.kestra.plugin.googleworkspace.UtilsTest;
 
 import jakarta.inject.Inject;
 
@@ -35,12 +35,12 @@ class ReadTest {
 
     @SuppressWarnings("unchecked")
     @Test
+    @DisabledIf(value = "io.kestra.plugin.googleworkspace.UtilsTest#credentialsMissing", disabledReason = "Disabled for CI/CD")
     void run() throws Exception {
         Read task = Read.builder()
             .id(ReadTest.class.getSimpleName())
             .type(ReadRange.class.getName())
             .spreadsheetId(Property.ofValue("1Dkd7W0OQo-wxz9rrORLP7YGSj6EBLEg73fiTdbJUIQE"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .fetch(Property.ofValue(true))
             .build();
 
@@ -58,12 +58,12 @@ class ReadTest {
 
     @SuppressWarnings("unchecked")
     @Test
+    @DisabledIf(value = "io.kestra.plugin.googleworkspace.UtilsTest#credentialsMissing", disabledReason = "Disabled for CI/CD")
     void selected() throws Exception {
         Read task = Read.builder()
             .id(ReadTest.class.getSimpleName())
             .type(ReadRange.class.getName())
             .spreadsheetId(Property.ofValue("1Dkd7W0OQo-wxz9rrORLP7YGSj6EBLEg73fiTdbJUIQE"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .selectedSheetsTitle(Property.ofValue(List.of("Second One")))
             .fetch(Property.ofValue(true))
             .build();

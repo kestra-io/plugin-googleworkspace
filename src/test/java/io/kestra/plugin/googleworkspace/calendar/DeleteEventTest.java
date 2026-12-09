@@ -42,7 +42,6 @@ class DeleteEventTest {
             .description("Event for DeleteEvent integration test")
             .startTime(startTime)
             .endTime(endTime)
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         InsertEvent.Output insertOut = insertTask.run(runContext);
@@ -53,15 +52,12 @@ class DeleteEventTest {
             .calendarId(Property.ofValue("primary"))
             .eventId(Property.ofValue(eventId))
             .sendUpdates(Property.ofValue("none"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         delete.run(runContext);
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 }

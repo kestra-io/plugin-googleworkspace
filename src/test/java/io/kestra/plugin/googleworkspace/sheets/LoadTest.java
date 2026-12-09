@@ -50,13 +50,6 @@ class LoadTest {
     @Inject
     private StorageInterface storageInterface;
 
-    private static String serviceAccount;
-
-    @BeforeAll
-    static void intiAccount() throws Exception {
-        serviceAccount = UtilsTest.serviceAccount();
-    }
-
     @BeforeAll
     static void setup(RunContextFactory runContextFactory) throws Exception {
         runContext = runContextFactory.of();
@@ -64,7 +57,6 @@ class LoadTest {
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
             .id("shared-spreadsheet")
             .title(Property.ofValue("Kestra Integration Test"))
-            .serviceAccount(Property.ofValue(serviceAccount))
             .build();
 
         spreadsheetId = createTask.run(runContext).getSpreadsheetId();
@@ -76,7 +68,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -96,7 +87,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -116,7 +106,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -138,7 +127,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -159,7 +147,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -180,7 +167,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -200,7 +186,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -221,7 +206,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -241,7 +225,6 @@ class LoadTest {
 
         Load task = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -292,7 +275,6 @@ class LoadTest {
 
         Load load1 = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue("Sheet1!A1:F6"))
             .insertType(Property.ofValue(Load.InsertType.OVERWRITE))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -307,7 +289,6 @@ class LoadTest {
 
         Load load2 = Load.builder()
             .id("overwrite_small")
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue(nextRange()))
             .range(Property.ofValue("Sheet1!A1:F6"))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -360,7 +341,6 @@ class LoadTest {
 
         Load load1 = Load.builder()
             .id("load_append_ " + IdUtils.create())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue("Sheet1"))
             .insertType(Property.ofValue(Load.InsertType.APPEND))
             .spreadsheetId(Property.ofValue(spreadsheetId))
@@ -374,7 +354,6 @@ class LoadTest {
 
         Load load2 = Load.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .range(Property.ofValue("Sheet1"))
             .spreadsheetId(Property.ofValue(spreadsheetId))
             .from(Property.ofValue(source2.toString()))
@@ -388,7 +367,6 @@ class LoadTest {
 
         Read read = Read.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .spreadsheetId(Property.ofValue(spreadsheetId))
             .selectedSheetsTitle(Property.ofValue(List.of("Sheet1")))
             .fetch(Property.ofValue(true))
@@ -422,7 +400,6 @@ class LoadTest {
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
             .title(Property.ofValue("CSV Test Spreadsheet"))
-            .serviceAccount(Property.ofValue(serviceAccount))
             .build();
 
         CreateSpreadsheet.Output createOutput = createTask.run(runContext);
@@ -435,7 +412,6 @@ class LoadTest {
     private void deleteSpreadsheet(RunContext runContext, String spreadsheetId) throws Exception {
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .spreadsheetId(Property.ofValue(spreadsheetId))
             .build();
 
@@ -448,7 +424,6 @@ class LoadTest {
     static void cleanup() throws Exception {
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(serviceAccount))
             .spreadsheetId(Property.ofValue(spreadsheetId))
             .build();
 
@@ -458,9 +433,7 @@ class LoadTest {
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 
     private String nextRange() {

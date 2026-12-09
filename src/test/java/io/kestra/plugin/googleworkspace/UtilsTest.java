@@ -1,20 +1,17 @@
 package io.kestra.plugin.googleworkspace;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
+import java.io.IOException;
 
-import org.junit.jupiter.api.Assumptions;
-
-import com.google.common.io.CharStreams;
+import com.google.auth.oauth2.GoogleCredentials;
 
 public class UtilsTest {
-    public static String serviceAccount() throws Exception {
-        var resource = UtilsTest.class.getClassLoader().getResource(".gcp-service-account.json");
-        // Fork PRs get no GOOGLE_SERVICE_ACCOUNT secret, so tests that need it are skipped instead of failing
-        Assumptions.assumeTrue(resource != null, "Google service account not configured, skipping integration test");
-        var file = new File(resource.toURI());
-
-        return CharStreams.toString(new InputStreamReader(new FileInputStream(file)));
+    // Fork PRs get no Google credentials, so tests that need them are skipped instead of failing
+    public static boolean credentialsMissing() {
+        try {
+            GoogleCredentials.getApplicationDefault();
+            return false;
+        } catch (IOException e) {
+            return true;
+        }
     }
 }
