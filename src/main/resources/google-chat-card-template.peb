@@ -15,7 +15,7 @@
                             { "decoratedText": { "topLabel": "Execution ID", "text": {{ execution.id | toJson }} } },
                             { "decoratedText": { "topLabel": "Status", "text": {{ execution.state.current | toJson }} } },
                             { "decoratedText": { "topLabel": "Duration", "text": {{ duration | toJson }} } }
-                            {%- if firstFailed != false %},
+                            {%- if firstFailed is defined and firstFailed != false %},
                             { "decoratedText": { "topLabel": "Failed task", "text": {{ firstFailed.taskId | toJson }} } }
                             {%- endif %}
                             {%- if customMessage is defined and customMessage is not empty %},

@@ -1,0 +1,30 @@
+id: google-no-task-run
+namespace: io.kestra.tests
+
+inputs:
+  - id: url
+    type: STRING
+    defaults: "http://localhost:59443"
+
+# A WARNING execution with only WARNING task runs leaves no firstFailed or lastTask in the render map
+tasks:
+  - id: text
+    type: io.kestra.plugin.googleworkspace.chat.GoogleChatExecution
+    url: "{{ inputs.url }}/v1/spaces/AAQAwarn/messages?key=k&token=t"
+    executionId: "{{trigger.executionId}}"
+
+  - id: card
+    type: io.kestra.plugin.googleworkspace.chat.GoogleChatExecution
+    url: "{{ inputs.url }}/v1/spaces/AAQAwarn/messages?key=k&token=t"
+    executionId: "{{trigger.executionId}}"
+    useCard: true
+
+triggers:
+  - id: on_warning
+    type: io.kestra.plugin.core.trigger.Flow
+    preconditions:
+      id: flow_trigger
+      flows:
+        - namespace: io.kestra.tests
+          flowId: main-flow-that-warns
+          states: [ WARNING ]

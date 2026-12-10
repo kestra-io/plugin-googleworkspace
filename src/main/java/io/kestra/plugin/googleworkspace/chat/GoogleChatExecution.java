@@ -75,8 +75,8 @@ public class GoogleChatExecution extends GoogleChatTemplate implements Execution
 
     @Override
     public VoidOutput run(RunContext runContext) throws Exception {
-        var isCard = runContext.render(this.useCard).as(Boolean.class).orElse(false);
-        this.templateUri = Property.ofValue(isCard ? "google-chat-card-template.peb" : "google-chat-template.peb");
+        var rUseCard = runContext.render(this.useCard).as(Boolean.class).orElse(false);
+        this.templateUri = Property.ofValue(rUseCard ? "google-chat-card-template.peb" : "google-chat-template.peb");
         this.templateRenderMap = Property.ofValue(ExecutionService.executionMap(runContext, this));
 
         return super.run(runContext);

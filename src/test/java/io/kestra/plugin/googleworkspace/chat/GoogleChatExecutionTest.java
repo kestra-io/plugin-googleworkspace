@@ -8,8 +8,6 @@ import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.repositories.LocalFlowRepositoryLoader;
 import io.kestra.core.runners.TestRunner;
@@ -89,29 +87,49 @@ public class GoogleChatExecutionTest extends AbstractChatTest {
 
         String receivedData = waitForWebhookData(() -> FakeWebhookController.data, 5000);
 
-        JsonNode card = JacksonMapper.ofJson().readTree(receivedData).at("/cardsV2/0/card");
+        var card = JacksonMapper.ofJson().readTree(receivedData).at("/cardsV2/0/card");
         assertThat(card.isMissingNode(), is(false));
         assertThat(card.at("/header/title").asText(), containsString("main-flow-that-fails-card"));
 
-        JsonNode widgets = card.at("/sections/0/widgets");
+        var widgets = card.at("/sections/0/widgets");
         var texts = new ArrayList<String>();
         widgets.forEach(w ->
         {
-            JsonNode text = w.at("/decoratedText/text");
+            var text = w.at("/decoratedText/text");
             if (!text.isMissingNode()) {
                 // Chat rejects a non-string decoratedText.text with a 400
                 assertThat(w.toString(), text.isTextual(), is(true));
             }
-            texts.add(w.at("/decoratedText/topLabel").asText() + "=" + text.asText());
+            texts.add("%s=%s".formatted(w.at("/decoratedText/topLabel").asText(), text.asText()));
         });
-        assertThat(texts, hasItem("Execution ID=" + failedExecution.getId()));
+        assertThat(texts, hasItem("Execution ID=%s".formatted(failedExecution.getId())));
         assertThat(texts, hasItem("environment=production"));
         assertThat(texts, hasItem("quote=say \"hello\""));
         assertThat(texts, hasItem("retries=3"));
 
-        String url = card.at("/sections/1/widgets/0/buttonList/buttons/0/onClick/openLink/url").asText();
+        var url = card.at("/sections/1/widgets/0/buttonList/buttons/0/onClick/openLink/url").asText();
         assertThat(url, containsString("https://mysuperhost.com/kestra/ui"));
         assertThat(url, containsString(failedExecution.getId()));
         assertThat(FakeWebhookController.headers, hasKey("x-goog-api-client"));
+    }
+
+    @Test
+    void flowWithoutMatchingTaskRuns() throws Exception {
+        var execution = runAndCaptureExecution(
+            "main-flow-that-warns",
+            "google-no-task-run"
+        );
+
+        // the card task runs after the text task, so its card arriving means both templates rendered
+        String receivedData = waitForWebhookData(() ->
+        {
+            var data = FakeWebhookController.data;
+            return data != null && data.contains("cardsV2") && data.contains(execution.getId()) ? data : null;
+        }, 5000);
+
+        var card = JacksonMapper.ofJson().readTree(receivedData).at("/cardsV2/0/card");
+        assertThat(card.at("/header/subtitle").asText(), is("Execution WARNING"));
+        assertThat(receivedData, containsString(execution.getId()));
+        assertThat(receivedData, not(containsString("Failed task")));
     }
 }
