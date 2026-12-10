@@ -1,0 +1,51 @@
+{
+    "cardsV2": [
+        {
+            "cardId": {{ ("kestra-" ~ execution.id) | toJson }},
+            "card": {
+                "header": {
+                    "title": {{ ("[" ~ execution.namespace ~ "] " ~ execution.flowId) | toJson }},
+                    "subtitle": {{ ("Execution " ~ execution.state.current) | toJson }}
+                },
+                "sections": [
+                    {
+                        "widgets": [
+                            { "decoratedText": { "topLabel": "Namespace", "text": {{ execution.namespace | toJson }} } },
+                            { "decoratedText": { "topLabel": "Flow", "text": {{ execution.flowId | toJson }} } },
+                            { "decoratedText": { "topLabel": "Execution ID", "text": {{ execution.id | toJson }} } },
+                            { "decoratedText": { "topLabel": "Status", "text": {{ execution.state.current | toJson }} } },
+                            { "decoratedText": { "topLabel": "Duration", "text": {{ duration | toJson }} } }
+                            {%- if firstFailed is defined and firstFailed != false %},
+                            { "decoratedText": { "topLabel": "Failed task", "text": {{ firstFailed.taskId | toJson }} } }
+                            {%- endif %}
+                            {%- if customMessage is defined and customMessage is not empty %},
+                            { "textParagraph": { "text": {{ customMessage | toJson }} } }
+                            {%- endif %}
+                            {%- if customFields is defined and customFields is not empty %}
+                            {%- for entry in customFields %},
+                            { "decoratedText": { "topLabel": {{ entry.key | toJson }}, "text": {{ (entry.value ~ "") | toJson }} } }
+                            {%- endfor %}
+                            {%- endif %}
+                        ]
+                    }
+                    {%- if link is not empty %},
+                    {
+                        "widgets": [
+                            {
+                                "buttonList": {
+                                    "buttons": [
+                                        {
+                                            "text": "Open execution",
+                                            "onClick": { "openLink": { "url": {{ link | toJson }} } }
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                    {%- endif %}
+                ]
+            }
+        }
+    ]
+}

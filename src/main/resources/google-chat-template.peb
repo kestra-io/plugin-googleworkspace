@@ -1,6 +1,6 @@
 {
-    "text": {% filter toJson %}Kestra Google notification: Namespace {{execution.namespace}}, Flow ID {{execution.flowId}}, Execution ID {{execution.id}}, Execution Status {{execution.state.current}}, Final task ID {{lastTask.taskId}}. *<{{link}}|[{{execution.namespace}}] {{execution.flowId}} ➛ {{execution.state.current}}>*
-> {% if firstFailed == false %}Succeeded{% else %}Failed on task `{{firstFailed.taskId}}`{% endif %} after {{duration}}
+    "text": {% filter toJson %}Kestra Google notification: Namespace {{execution.namespace}}, Flow ID {{execution.flowId}}, Execution ID {{execution.id}}, Execution Status {{execution.state.current}}{% if lastTask is defined %}, Final task ID {{lastTask.taskId}}{% endif %}. *<{{link}}|[{{execution.namespace}}] {{execution.flowId}} ➛ {{execution.state.current}}>*
+> {% if firstFailed is not defined %}{{execution.state.current}}{% elseif firstFailed == false %}Succeeded{% else %}Failed on task `{{firstFailed.taskId}}`{% endif %} after {{duration}}
 {%- if customMessage is defined and customMessage is not empty %}
 {{ customMessage }}
 {%- endif %}

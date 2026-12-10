@@ -1,0 +1,29 @@
+id: google-card
+namespace: io.kestra.tests
+
+inputs:
+  - id: url
+    type: STRING
+    defaults: "http://localhost:59443"
+
+tasks:
+  - id: google-card
+    type: io.kestra.plugin.googleworkspace.chat.GoogleChatExecution
+    url: "{{ inputs.url }}/v1/spaces/AAQAcard/messages?key=k&token=t"
+    executionId: "{{trigger.executionId}}"
+    useCard: true
+    customMessage: "Custom failure message for Google Chat"
+    customFields:
+      environment: "production"
+      quote: 'say "hello"'
+      retries: 3
+
+triggers:
+  - id: on_failure
+    type: io.kestra.plugin.core.trigger.Flow
+    preconditions:
+      id: flow_trigger
+      flows:
+        - namespace: io.kestra.tests
+          flowId: main-flow-that-fails-card
+          states: [ FAILED ]
