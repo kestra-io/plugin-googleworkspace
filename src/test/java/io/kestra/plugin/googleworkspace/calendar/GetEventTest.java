@@ -42,7 +42,6 @@ class GetEventTest {
             .description("event for GetEvent test")
             .startTime(startTime)
             .endTime(endTime)
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         InsertEvent.Output insertOut = insertTask.run(runContext);
@@ -53,7 +52,6 @@ class GetEventTest {
             .eventId(Property.ofValue(insertOut.getEvent().getId()))
             .maxAttendees(Property.ofValue(10))
             .alwaysIncludeEmail(Property.ofValue(true))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .build();
 
         GetEvent.Output getOut = getTask.run(runContext);
@@ -65,8 +63,6 @@ class GetEventTest {
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 }

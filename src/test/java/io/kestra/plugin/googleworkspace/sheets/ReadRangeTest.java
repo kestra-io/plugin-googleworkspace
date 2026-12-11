@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
 import org.mockito.Mockito;
 
 import com.google.api.services.sheets.v4.Sheets;
@@ -20,7 +21,6 @@ import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
-import io.kestra.plugin.googleworkspace.UtilsTest;
 
 import jakarta.inject.Inject;
 
@@ -38,12 +38,12 @@ class ReadRangeTest {
 
     @SuppressWarnings("unchecked")
     @Test
+    @DisabledIf(value = "io.kestra.plugin.googleworkspace.UtilsTest#credentialsMissing", disabledReason = "Disabled for CI/CD")
     void rangeFetch() throws Exception {
         ReadRange task = ReadRange.builder()
             .id(ReadRangeTest.class.getSimpleName())
             .type(ReadRange.class.getName())
             .spreadsheetId(Property.ofValue("1Dkd7W0OQo-wxz9rrORLP7YGSj6EBLEg73fiTdbJUIQE"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .range(Property.ofValue("Class Data!A1:I"))
             .fetch(Property.ofValue(true))
             .build();
@@ -56,12 +56,12 @@ class ReadRangeTest {
 
     @SuppressWarnings("unchecked")
     @Test
+    @DisabledIf(value = "io.kestra.plugin.googleworkspace.UtilsTest#credentialsMissing", disabledReason = "Disabled for CI/CD")
     void rangeStore() throws Exception {
         ReadRange task = ReadRange.builder()
             .id(ReadRangeTest.class.getSimpleName())
             .type(ReadRange.class.getName())
             .spreadsheetId(Property.ofValue("1Dkd7W0OQo-wxz9rrORLP7YGSj6EBLEg73fiTdbJUIQE"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .range(Property.ofValue("Second One!A1:I"))
             .build();
 

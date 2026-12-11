@@ -1,20 +1,29 @@
 package io.kestra.plugin.googleworkspace;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
+import java.util.List;
 
-import org.junit.jupiter.api.Assumptions;
-
-import com.google.common.io.CharStreams;
+import io.kestra.core.models.property.Property;
+import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.googleworkspace.drive.Create;
 
 public class UtilsTest {
-    public static String serviceAccount() throws Exception {
-        var resource = UtilsTest.class.getClassLoader().getResource(".gcp-service-account.json");
-        // Fork PRs get no GOOGLE_SERVICE_ACCOUNT secret, so tests that need it are skipped instead of failing
-        Assumptions.assumeTrue(resource != null, "Google service account not configured, skipping integration test");
-        var file = new File(resource.toURI());
+    // Shared Drive the unit-test service account can write to; a service account has no Drive storage of its own
+    public static final String TEST_DRIVE_ID = "0AALQAOkh2eDjUk9PVA";
 
-        return CharStreams.toString(new InputStreamReader(new FileInputStream(file)));
+    // Only the CI login sets it, so fork PRs and a developer's own gcloud login, which cannot reach the unit-test Drive, skip these tests
+    public static boolean credentialsMissing() {
+        return System.getenv("GOOGLE_APPLICATION_CREDENTIALS") == null;
+    }
+
+    public static String createSpreadsheet(RunContext runContext, String title) throws Exception {
+        var create = Create.builder()
+            .id("create-spreadsheet")
+            .type(Create.class.getName())
+            .name(Property.ofValue(title))
+            .parents(Property.ofValue(List.of(TEST_DRIVE_ID)))
+            .mimeType(Property.ofValue("application/vnd.google-apps.spreadsheet"))
+            .build();
+
+        return create.run(runContext).getFile().getId();
     }
 }

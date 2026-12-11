@@ -14,7 +14,6 @@ import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
@@ -30,26 +29,16 @@ class DeleteSpreadsheetTest {
     void deleteExisting() throws Exception {
         RunContext runContext = runContextFactory.of();
 
-        CreateSpreadsheet createTask = CreateSpreadsheet.builder()
-            .id(DeleteSpreadsheetTest.class.getSimpleName())
-            .title(Property.ofValue("CSV Test Spreadsheet"))
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
-            .build();
-
-        CreateSpreadsheet.Output createOutput = createTask.run(runContext);
-
-        assertThat(createOutput.getSpreadsheetId(), is(notNullValue()));
-        assertThat(createOutput.getSpreadsheetUrl(), is(notNullValue()));
+        String spreadsheetId = UtilsTest.createSpreadsheet(runContext, "CSV Test Spreadsheet");
 
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
-            .spreadsheetId(Property.ofValue(createOutput.getSpreadsheetId()))
+            .spreadsheetId(Property.ofValue(spreadsheetId))
             .build();
 
         DeleteSpreadsheet.Output deleteOutput = deleteTask.run(runContext);
 
-        assertThat(deleteOutput.getSpreadsheetId(), is(notNullValue()));
+        assertThat(deleteOutput.getSpreadsheetId(), is(spreadsheetId));
     }
 
     @Test
@@ -58,7 +47,6 @@ class DeleteSpreadsheetTest {
 
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .spreadsheetId(Property.ofValue(IdUtils.create()))
             .build();
 
@@ -66,8 +54,6 @@ class DeleteSpreadsheetTest {
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 }

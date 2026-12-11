@@ -38,7 +38,6 @@ class EventCreatedTriggerTest {
         // Test valid configuration
         var trigger = EventCreatedTrigger.builder()
             .id(IdUtils.create())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .calendarIds(Property.ofValue(List.of("primary")))
             .interval(Duration.ofMinutes(5))
             .build();
@@ -65,7 +64,6 @@ class EventCreatedTriggerTest {
         // Test invalid interval if less than 1 minute
         var trigger = EventCreatedTrigger.builder()
             .id(IdUtils.create())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .calendarIds(Property.ofValue(List.of("primary")))
             .interval(Duration.ofSeconds(30)) // Invalid
             .build();
@@ -91,7 +89,6 @@ class EventCreatedTriggerTest {
     void shouldUseDefaultCalendarWhenNoneSpecified() throws Exception {
         var trigger = EventCreatedTrigger.builder()
             .id(IdUtils.create())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             // No calendar specified - should default to "primary"
             .interval(Duration.ofMinutes(5))
             .build();
@@ -108,7 +105,6 @@ class EventCreatedTriggerTest {
     void shouldHandleMultipleCalendars() throws Exception {
         var trigger = EventCreatedTrigger.builder()
             .id(IdUtils.create())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .calendarIds(Property.ofValue(List.of("primary", "team@company.com", "project@company.com")))
             .interval(Duration.ofMinutes(10))
             .build();
@@ -411,7 +407,6 @@ class EventCreatedTriggerTest {
     void shouldConnectToCalendarAPI() throws Exception {
         var trigger = EventCreatedTrigger.builder()
             .id(IdUtils.create())
-            .serviceAccount(Property.ofValue(UtilsTest.serviceAccount()))
             .calendarIds(Property.ofValue(List.of("primary")))
             .interval(Duration.ofMinutes(5))
             .build();
@@ -426,8 +421,6 @@ class EventCreatedTriggerTest {
     }
 
     private static boolean isServiceAccountNotExists() {
-        return UtilsTest.class
-            .getClassLoader()
-            .getResource(".gcp-service-account.json") == null;
+        return UtilsTest.credentialsMissing();
     }
 }
