@@ -20,6 +20,7 @@ import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.googleworkspace.UtilsTest;
 import io.kestra.core.utils.TestsUtils;
 
 import jakarta.inject.Inject;
@@ -76,13 +77,13 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Create.class.getName())
             .name(Property.ofValue(IdUtils.create()))
-            .parents(Property.ofValue(List.of("1gkUuyf7CmVjEz7QR-Hl9Xx5kdmbk5Lwo")))
+            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
             .mimeType(Property.ofValue("application/vnd.google-apps.folder"))
             .build();
 
         Create.Output createRun = create.run(TestsUtils.mockRunContext(runContextFactory, create, Map.of()));
 
-        assertThat(createRun.getFile().getParents(), contains("1gkUuyf7CmVjEz7QR-Hl9Xx5kdmbk5Lwo"));
+        assertThat(createRun.getFile().getParents(), contains(UtilsTest.TEST_DRIVE_ID));
 
         Upload upload = Upload.builder()
             .id(SuiteTest.class.getSimpleName())
@@ -207,7 +208,7 @@ class SuiteTest {
             .id(SuiteTest.class.getSimpleName())
             .type(Upload.class.getName())
             .from(Property.ofValue(source.toString()))
-            .parents(Property.ofValue(List.of("1gkUuyf7CmVjEz7QR-Hl9Xx5kdmbk5Lwo")))
+            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
             .name(Property.ofValue(IdUtils.create()))
             .contentType(Property.ofValue("application/zip"))
             .build();

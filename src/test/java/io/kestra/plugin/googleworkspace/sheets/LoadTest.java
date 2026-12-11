@@ -55,6 +55,7 @@ class LoadTest {
         runContext = runContextFactory.of();
 
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
+            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
             .id("shared-spreadsheet")
             .title(Property.ofValue("Kestra Integration Test"))
             .build();
@@ -398,6 +399,7 @@ class LoadTest {
 
     private String createSpreadsheet(RunContext runContext) throws Exception {
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
+            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
             .id(LoadTest.class.getSimpleName())
             .title(Property.ofValue("CSV Test Spreadsheet"))
             .build();

@@ -1,5 +1,7 @@
 package io.kestra.plugin.googleworkspace.sheets;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 
@@ -31,6 +33,7 @@ class DeleteSpreadsheetTest {
         RunContext runContext = runContextFactory.of();
 
         CreateSpreadsheet createTask = CreateSpreadsheet.builder()
+            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
             .id(DeleteSpreadsheetTest.class.getSimpleName())
             .title(Property.ofValue("CSV Test Spreadsheet"))
             .build();
