@@ -20,8 +20,8 @@ import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
-import io.kestra.plugin.googleworkspace.UtilsTest;
 import io.kestra.core.utils.TestsUtils;
+import io.kestra.plugin.googleworkspace.UtilsTest;
 
 import jakarta.inject.Inject;
 

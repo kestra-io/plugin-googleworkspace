@@ -54,13 +54,7 @@ class LoadTest {
     static void setup(RunContextFactory runContextFactory) throws Exception {
         runContext = runContextFactory.of();
 
-        CreateSpreadsheet createTask = CreateSpreadsheet.builder()
-            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
-            .id("shared-spreadsheet")
-            .title(Property.ofValue("Kestra Integration Test"))
-            .build();
-
-        spreadsheetId = createTask.run(runContext).getSpreadsheetId();
+        spreadsheetId = UtilsTest.createSpreadsheet(runContext, "Kestra Integration Test");
     }
 
     @Test
@@ -398,17 +392,7 @@ class LoadTest {
     }
 
     private String createSpreadsheet(RunContext runContext) throws Exception {
-        CreateSpreadsheet createTask = CreateSpreadsheet.builder()
-            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
-            .id(LoadTest.class.getSimpleName())
-            .title(Property.ofValue("CSV Test Spreadsheet"))
-            .build();
-
-        CreateSpreadsheet.Output createOutput = createTask.run(runContext);
-
-        assertThat(createOutput.getSpreadsheetId(), is(notNullValue()));
-
-        return createOutput.getSpreadsheetId();
+        return UtilsTest.createSpreadsheet(runContext, "CSV Test Spreadsheet");
     }
 
     private void deleteSpreadsheet(RunContext runContext, String spreadsheetId) throws Exception {

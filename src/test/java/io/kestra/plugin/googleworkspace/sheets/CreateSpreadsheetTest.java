@@ -1,57 +1,58 @@
 package io.kestra.plugin.googleworkspace.sheets;
 
-import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIf;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+import com.google.api.services.sheets.v4.Sheets;
+import com.google.api.services.sheets.v4.model.Spreadsheet;
 
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
-import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.googleworkspace.UtilsTest;
+import io.kestra.core.utils.TestsUtils;
 
 import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
 
+// A service account has no Drive storage, so the Sheets API refuses to create a spreadsheet for the CI account: the call is mocked
 @KestraTest
-@DisabledIf(
-    value = "isServiceAccountNotExists",
-    disabledReason = "Disabled for CI/CD"
-)
 class CreateSpreadsheetTest {
     @Inject
     private RunContextFactory runContextFactory;
 
     @Test
-    void run() throws Exception {
-        RunContext runContext = runContextFactory.of();
+    void shouldCreateTheSpreadsheetWithTheRenderedTitle() throws Exception {
+        var sheets = Mockito.mock(Sheets.class);
+        var spreadsheets = Mockito.mock(Sheets.Spreadsheets.class);
+        var create = Mockito.mock(Sheets.Spreadsheets.Create.class);
+        var request = ArgumentCaptor.forClass(Spreadsheet.class);
 
-        CreateSpreadsheet createTask = CreateSpreadsheet.builder()
-            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
-            .id(CreateSpreadsheetTest.class.getSimpleName())
-            .title(Property.ofValue("CSV Test Spreadsheet"))
-            .build();
+        Mockito.when(sheets.spreadsheets()).thenReturn(spreadsheets);
+        Mockito.when(spreadsheets.create(request.capture())).thenReturn(create);
+        Mockito.when(create.execute()).thenReturn(
+            new Spreadsheet()
+                .setSpreadsheetId("spreadsheet-id")
+                .setSpreadsheetUrl("https://docs.google.com/spreadsheets/d/spreadsheet-id/edit")
+        );
 
-        CreateSpreadsheet.Output createOutput = createTask.run(runContext);
+        var task = Mockito.spy(
+            CreateSpreadsheet.builder()
+                .id(CreateSpreadsheetTest.class.getSimpleName())
+                .type(CreateSpreadsheet.class.getName())
+                .title(Property.ofExpression("Report {{ inputs.name }}"))
+                .build()
+        );
+        Mockito.doReturn(sheets).when(task).connection(Mockito.any());
 
-        assertThat(createOutput.getSpreadsheetId(), is(notNullValue()));
-        assertThat(createOutput.getSpreadsheetUrl(), is(notNullValue()));
+        var output = task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of("name", "Q4")));
 
-        DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
-            .id(LoadTest.class.getSimpleName())
-            .spreadsheetId(Property.ofValue(createOutput.getSpreadsheetId()))
-            .build();
-
-        DeleteSpreadsheet.Output deleteOutput = deleteTask.run(runContext);
-
-        assertThat(deleteOutput.getSpreadsheetId(), is(notNullValue()));
-    }
-
-    private static boolean isServiceAccountNotExists() {
-        return UtilsTest.credentialsMissing();
+        assertThat(request.getValue().getProperties().getTitle(), is("Report Q4"));
+        assertThat(output.getSpreadsheetId(), is("spreadsheet-id"));
+        assertThat(output.getSpreadsheetUrl(), is("https://docs.google.com/spreadsheets/d/spreadsheet-id/edit"));
     }
 }

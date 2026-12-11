@@ -1,7 +1,5 @@
 package io.kestra.plugin.googleworkspace.sheets;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 
@@ -16,7 +14,6 @@ import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
@@ -32,25 +29,16 @@ class DeleteSpreadsheetTest {
     void deleteExisting() throws Exception {
         RunContext runContext = runContextFactory.of();
 
-        CreateSpreadsheet createTask = CreateSpreadsheet.builder()
-            .parents(Property.ofValue(List.of(UtilsTest.TEST_DRIVE_ID)))
-            .id(DeleteSpreadsheetTest.class.getSimpleName())
-            .title(Property.ofValue("CSV Test Spreadsheet"))
-            .build();
-
-        CreateSpreadsheet.Output createOutput = createTask.run(runContext);
-
-        assertThat(createOutput.getSpreadsheetId(), is(notNullValue()));
-        assertThat(createOutput.getSpreadsheetUrl(), is(notNullValue()));
+        String spreadsheetId = UtilsTest.createSpreadsheet(runContext, "CSV Test Spreadsheet");
 
         DeleteSpreadsheet deleteTask = DeleteSpreadsheet.builder()
             .id(LoadTest.class.getSimpleName())
-            .spreadsheetId(Property.ofValue(createOutput.getSpreadsheetId()))
+            .spreadsheetId(Property.ofValue(spreadsheetId))
             .build();
 
         DeleteSpreadsheet.Output deleteOutput = deleteTask.run(runContext);
 
-        assertThat(deleteOutput.getSpreadsheetId(), is(notNullValue()));
+        assertThat(deleteOutput.getSpreadsheetId(), is(spreadsheetId));
     }
 
     @Test
