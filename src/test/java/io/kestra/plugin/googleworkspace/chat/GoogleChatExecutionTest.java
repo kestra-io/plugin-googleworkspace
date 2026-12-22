@@ -85,7 +85,12 @@ public class GoogleChatExecutionTest extends AbstractChatTest {
             "google-card"
         );
 
-        String receivedData = waitForWebhookData(() -> FakeWebhookController.data, 5000);
+        // notifications of earlier tests can still arrive here, so wait for the card of this execution
+        String receivedData = waitForWebhookData(() ->
+        {
+            var data = FakeWebhookController.data;
+            return data != null && data.contains("cardsV2") && data.contains(failedExecution.getId()) ? data : null;
+        }, 5000);
 
         var card = JacksonMapper.ofJson().readTree(receivedData).at("/cardsV2/0/card");
         assertThat(card.isMissingNode(), is(false));
