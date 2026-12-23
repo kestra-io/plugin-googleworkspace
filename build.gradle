@@ -229,10 +229,12 @@ def unusedHadoopPackages = [
         'shaded/javax', 'shaded/org/apache/kerby', 'shaded/org/apache/curator', 'shaded/org/apache/zookeeper',
         'shaded/org/apache/http', 'shaded/org/apache/avro', 'shaded/org/apache/commons/math3', 'shaded/org/apache/commons/net'
 ].collect { "org/apache/hadoop/${it}/".toString() }
+def hdfsPrefix = 'org/apache/hadoop/hdfs/'
+// orc-shims needs HdfsDataOutputStream, the rest of HDFS is unused
+def keptHdfsPrefix = 'org/apache/hadoop/hdfs/client/HdfsDataOutputStream'
 def isUnusedHadoop = { String path ->
     unusedHadoopPackages.any { path.startsWith(it) } ||
-            // orc-shims needs HdfsDataOutputStream, the rest of HDFS is unused
-            (path.startsWith('org/apache/hadoop/hdfs/') && !path.startsWith('org/apache/hadoop/hdfs/client/HdfsDataOutputStream'))
+            (path.startsWith(hdfsPrefix) && !path.startsWith(keptHdfsPrefix))
 }
 
 shadowJar {
@@ -259,6 +261,8 @@ shadowJar {
     exclude { isUnusedHadoop(it.path) }
     // closures are not fully tracked by up-to-date checks
     inputs.property 'unusedHadoopPackages', unusedHadoopPackages
+    inputs.property 'hdfsPrefix', hdfsPrefix
+    inputs.property 'keptHdfsPrefix', keptHdfsPrefix
     exclude 'webapps/**'
     exclude 'META-INF/maven/org.apache.hadoop/hadoop-yarn-*/**'
     // service files only listing providers of excluded classes

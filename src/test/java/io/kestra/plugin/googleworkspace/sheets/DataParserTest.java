@@ -12,7 +12,6 @@ import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import org.apache.avro.Schema;
 import org.apache.avro.SchemaBuilder;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
@@ -69,7 +68,7 @@ class DataParserTest {
     }
 
     private void assertParquetRoundTrip(String codec) throws IOException {
-        Schema schema = SchemaBuilder.record("row").fields()
+        var schema = SchemaBuilder.record("row").fields()
             .requiredString("name")
             .requiredLong("id")
             .endRecord();
