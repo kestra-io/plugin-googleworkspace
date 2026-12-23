@@ -220,10 +220,27 @@ jar {
     }
 }
 
+// Hadoop code only used by clusters (HDFS, YARN, MapReduce, RPC, HTTP, KMS, ZooKeeper), never to parse local
+// Parquet/ORC files. shadowJarTest verifies it: run it after any orc, parquet or hadoop bump.
+def unusedHadoopPackages = [
+        'yarn', 'ipc', 'ha', 'registry', 'http', 'mapreduce/v2', 'mapreduce/jobhistory', 'mapred/uploader',
+        'thirdparty/protobuf', 'thirdparty/google',
+        'shaded/com/google', 'shaded/com/nimbusds', 'shaded/com/sun', 'shaded/org/xbill', 'shaded/org/checkerframework',
+        'shaded/javax', 'shaded/org/apache/kerby', 'shaded/org/apache/curator', 'shaded/org/apache/zookeeper',
+        'shaded/org/apache/http', 'shaded/org/apache/avro', 'shaded/org/apache/commons/math3', 'shaded/org/apache/commons/net'
+].collect { "org/apache/hadoop/${it}/".toString() }
+def isUnusedHadoop = { String path ->
+    unusedHadoopPackages.any { path.startsWith(it) } ||
+            // orc-shims needs HdfsDataOutputStream, the rest of HDFS is unused
+            (path.startsWith('org/apache/hadoop/hdfs/') && !path.startsWith('org/apache/hadoop/hdfs/client/HdfsDataOutputStream'))
+}
 
 shadowJar {
     archiveClassifier.set(null)
-    mergeServiceFiles()
+    // Hadoop service files come from a single jar and are filtered below, which transformed files do not support
+    mergeServiceFiles {
+        exclude 'META-INF/services/org.apache.hadoop.*'
+    }
     zip64 true
     // SEC-2390: hadoop-client-runtime (3.4.3 and latest 3.5.0) bundles a relocated jetty 9.4.57/9.4.58 (jetty-http < 9.4.60),
     // which cannot be pinned. It only backs Hadoop's embedded HTTP server, unused for Parquet/ORC parsing. Remove once hadoop ships jetty >= 9.4.60.
@@ -239,6 +256,22 @@ shadowJar {
     // jackson-databind 2.12.7.1), which cannot be pinned by the BOM. Hadoop only uses it for JSON dumps, KMS/WebHDFS/YARN
     // clients and metrics, unused for local Parquet/ORC parsing. Remove once hadoop ships jackson >= 2.21.7.
     exclude 'org/apache/hadoop/shaded/com/fasterxml/jackson/**'
+    exclude { isUnusedHadoop(it.path) }
+    // closures are not fully tracked by up-to-date checks
+    inputs.property 'unusedHadoopPackages', unusedHadoopPackages
+    exclude 'webapps/**'
+    exclude 'META-INF/maven/org.apache.hadoop/hadoop-yarn-*/**'
+    // service files only listing providers of excluded classes
+    exclude 'META-INF/services/org.apache.hadoop.shaded.com.fasterxml.jackson.*'
+    exclude 'META-INF/services/org.apache.hadoop.shaded.com.sun.*'
+    exclude 'META-INF/services/org.apache.hadoop.shaded.javax.*'
+    exclude 'META-INF/services/sun.net.spi.nameservice.NameServiceDescriptor'
+    // MapReduce job submission providers cannot load without the RPC classes
+    exclude 'META-INF/services/org.apache.hadoop.mapreduce.protocol.ClientProtocolProvider'
+    // drop the excluded providers from the remaining Hadoop service files
+    filesMatching('META-INF/services/org.apache.hadoop.*') {
+        filter { String line -> isUnusedHadoop(line.replace('.', '/')) ? null : line }
+    }
     // hadoop-client-runtime (2.12.7 jackson) and parquet-jackson (relocated jackson 2.22.x) are added back below without the
     // Maven metadata of artifacts that are also bundled as real jars (jackson, guava, ...). Their stale/relocated pom.properties
     // would otherwise win over the real BOM-managed ones, hiding the real versions from SCA scanners. Hadoop-only artifacts keep
@@ -265,9 +298,42 @@ shadowJar {
                 // jackson artifacts only shaded by hadoop, whose classes are excluded above
                 exclude 'META-INF/maven/com.fasterxml.jackson.jaxrs/**'
                 exclude 'META-INF/maven/com.fasterxml.jackson.module/**'
+                // other libraries only shaded by hadoop and excluded above
+                [
+                        'com.github.stephenc.jcip', 'com.google.re2j', 'com.nimbusds', 'com.sun.jersey', 'commons-net',
+                        'dnsjava', 'jakarta.activation', 'jakarta.xml.bind', 'javax.servlet', 'javax.ws.rs',
+                        'org.apache.curator', 'org.apache.kerby', 'org.apache.commons/commons-math3',
+                        'org.apache.hadoop.thirdparty/hadoop-shaded-protobuf_3_25'
+                ].each { exclude "META-INF/maven/${it}/**" }
             }
         }
     })
+}
+
+// `test` runs on the unfiltered dependency JARs, so it cannot see a class wrongly excluded from the shadow JAR.
+def shadowJarTest = tasks.register('shadowJarTest', Test) {
+    description = 'Runs the Parquet/ORC parsing tests against the shadow JAR.'
+    group = 'verification'
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.output.classesDirs
+    filter {
+        includeTestsMatching 'io.kestra.plugin.googleworkspace.sheets.DataParserTest'
+    }
+    // filtered by module rather than by file, as test dependencies may resolve other versions
+    def bundled = provider {
+        configurations.runtimeClasspath.incoming.artifacts.artifacts
+                .collect { it.id.componentIdentifier }
+                .findAll { it instanceof ModuleComponentIdentifier }
+                .collect { it.moduleIdentifier } as Set
+    }
+    def provided = configurations.testRuntimeClasspath.incoming.artifactView {
+        componentFilter { !(it instanceof ModuleComponentIdentifier && bundled.get().contains(it.moduleIdentifier)) }
+    }.files
+    classpath = files(tasks.named('shadowJar'), sourceSets.test.output, provided)
+}
+
+tasks.named('check') {
+    dependsOn shadowJarTest
 }
 
 
