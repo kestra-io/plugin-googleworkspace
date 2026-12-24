@@ -44,7 +44,7 @@ configurations.all {
     // SEC-0370: snappy-java < 1.1.10.9 allows DoS via unbounded memory allocation, remove once the platform ships >= 1.1.10.9.
     resolutionStrategy.force "org.xerial.snappy:snappy-java:1.1.10.12"
     // SEC-0139: lz4-java < 1.11.4 is vulnerable (pulled in by orc-core 2.3.1, latest release), remove once orc-core ships >= 1.11.4.
-    resolutionStrategy.force "at.yawk.lz4:lz4-java:1.15.0"
+    resolutionStrategy.force "at.yawk.lz4:lz4-java:1.16.0"
 }
 
 dependencies {
@@ -62,8 +62,8 @@ dependencies {
 
     // Google libraries are managed by the the Kestra Platform so they are aligned on all plugins
     api platform('com.google.cloud:libraries-bom')
-    api 'com.google.api-client:google-api-client:2.9.3'
-    api 'com.google.auth:google-auth-library-oauth2-http:1.59.0'
+    api 'com.google.api-client:google-api-client:2.9.4'
+    api 'com.google.auth:google-auth-library-oauth2-http:1.61.0'
     api 'com.google.apis:google-api-services-drive:v3-rev20251210-2.0.0'
     api 'com.google.apis:google-api-services-sheets:v4-rev20251110-2.0.0'
     api 'com.google.apis:google-api-services-calendar:v3-rev20251207-2.0.0'
@@ -86,7 +86,7 @@ dependencies {
     // for org.apache.hadoop.hive.ql.exec.vector following bump for orc-core and orc-mapreduce to 2.1.2
     // those 2 deps should maybe be removed after upgrading again orc deps in the future
     api('org.apache.hive:hive-storage-api:4.2.1') // for Parquet parsing
-    api('com.google.protobuf:protobuf-java:4.36.2') // for ORC parsing
+    api('com.google.protobuf:protobuf-java:4.37.0') // for ORC parsing
 
     compileOnly 'com.fasterxml.jackson.core:jackson-databind'
 
